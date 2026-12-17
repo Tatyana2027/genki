@@ -401,9 +401,12 @@ function newOrder() {
   const orders = SHOP_ORDERS[activeRound];
   const choices = orders.filter((order) => order !== shop?.order);
   const order = shop?.round === activeRound ? shuffle(choices)[0] : orders[0];
-  shop = { round: activeRound, order, picked: new Map(), heard: false, complete: false };
+  shop = { round: activeRound, order, picked: new Map(), heard: false, complete: false, handedOver: false };
   byId("shop-listen").disabled = false;
   byId("shop-listen").textContent = "♫ Послушать заказ";
+  byId("shop-check").hidden = false;
+  byId("shop-handover").hidden = true;
+  byId("shop-handover").disabled = false;
   byId("shop-pictures").replaceChildren(...shuffle(deck.pairs.map((_, index) => index)).map((id, position) => {
     const word = deck.pairs[id].word;
     const card = makePictureCard(id, position);
@@ -529,9 +532,28 @@ byId("shop-check").addEventListener("click", () => {
     return;
   }
   shop.complete = true;
+  stopPronunciation();
   renderBasket();
+  byId("shop-listen").disabled = true;
+  byId("shop-check").hidden = true;
   byId("shop-reveal").hidden = false;
-  setShopFeedback("Заказ собран! Скажи покупателю «Here you are!»", "success");
+  const handover = byId("shop-handover");
+  handover.hidden = false;
+  setShopFeedback("Заказ собран! Скажи «Here you are!» и передай заказ.", "success");
+  handover.focus({ preventScroll: true });
+});
+byId("shop-handover").addEventListener("click", async () => {
+  const attempt = shop;
+  const button = byId("shop-handover");
+  if (!attempt?.complete || attempt.handedOver || button.disabled) return;
+  button.disabled = true;
+  const ready = await playRecording("audio/fable/thank-you.wav", byId("shop-feedback"));
+  if (mode !== "shop" || shop !== attempt) return;
+  button.disabled = false;
+  if (!ready) return;
+  attempt.handedOver = true;
+  button.hidden = true;
+  setShopFeedback("Покупатель: Thank you!", "success");
   byId("shop-next").focus({ preventScroll: true });
 });
 byId("shop-next").addEventListener("click", () => {
