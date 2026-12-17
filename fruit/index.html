@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Match Quest · Oxford Game Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">O</span> OXFORD <span>GAME LAB</span></div>
+      <button id="open-editor" class="button secondary" type="button">Редактор набора</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="game-title">
+      <div>
+        <p class="topic" id="topic"></p>
+        <h1 id="game-title" lang="en">Match Quest</h1>
+        <p class="instructions">Выбери слово и найди к нему картинку.</p>
+      </div>
+      <div class="progress-card">
+        <label for="progress">Найдено пар</label>
+        <p class="progress-count" id="progress-count">0 <span>/ 6</span></p>
+        <progress id="progress" max="6" value="0">0 из 6</progress>
+      </div>
+    </section>
+
+    <section class="board" aria-label="Игровое поле">
+      <div class="side">
+        <div class="side-heading">
+          <h2 id="words-title">Слова <span lang="en">Words</span></h2>
+          <button id="sound" class="button secondary sound" type="button" aria-label="Озвучка слов" aria-pressed="true">♫ Звук вкл.</button>
+        </div>
+        <div id="words" class="cards" role="group" aria-labelledby="words-title"></div>
+        <p id="sound-message" class="sound-message" role="status"></p>
+      </div>
+      <div class="side">
+        <h2 id="pictures-title">Картинки <span lang="en">Pictures</span></h2>
+        <div id="pictures" class="cards" role="group" aria-labelledby="pictures-title"></div>
+      </div>
+    </section>
+
+    <div class="round-footer">
+      <p id="feedback" role="status"></p>
+      <button id="restart" class="button secondary" type="button">↻ <span>Новый раунд</span></button>
+    </div>
+    <noscript>Чтобы сыграть, включи JavaScript в браузере.</noscript>
+  </main>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="deck-form">
+      <div class="editor-heading">
+        <div>
+          <h2 id="editor-title">Редактор набора</h2>
+          <p>Замени слова и картинки, затем сохрани набор для урока.</p>
+        </div>
+        <button id="close-editor" class="button close" type="button" aria-label="Закрыть редактор">×</button>
+      </div>
+      <label class="field topic-field">Тема набора <input id="deck-title" required maxlength="45" autocomplete="off"></label>
+      <div id="editor-pairs"></div>
+      <p id="editor-message" class="editor-message" role="status"></p>
+      <div class="editor-actions">
+        <div>
+          <button id="download" class="button secondary" type="button">Скачать набор</button>
+          <button id="import-button" class="button secondary" type="button">Открыть набор</button>
+          <input id="import" type="file" accept=".json,application/json" hidden>
+        </div>
+        <button id="save" class="button primary" type="submit">Сохранить и играть</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
