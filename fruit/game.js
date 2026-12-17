@@ -2,12 +2,20 @@
 
 const STORAGE_KEY = "oxford-match-quest.deck.v1";
 const PAIR_COUNT = 6;
-const DEFAULT_DECK = {
+const FRUIT_DECKS = [
+  ["apple", "banana", "orange", "grapes", "pear", "strawberry"],
+  ["peach", "plum", "kiwi", "pineapple", "mango", "watermelon"],
+  ["cherry", "lemon", "lime", "raspberry", "blueberry", "blackberry"],
+].map((words, round) => ({
   title: "Fruit",
-  pairs: ["apple", "banana", "orange", "grapes", "pear", "strawberry"]
-    .map((word, image) => ({ word, image })),
+  pairs: words.map((word, index) => ({ word, image: round * PAIR_COUNT + index })),
+}));
+const RECORDED_WORDS = new Set(FRUIT_DECKS.flatMap(({ pairs }) => pairs.map(({ word }) => word)));
+const MODE_HELP = {
+  match: "Выбери слово и найди к нему картинку.",
+  listen: "Послушай слово и выбери картинку.",
+  shop: "Посмотри на заказ и разыграй диалог.",
 };
-const RECORDED_WORDS = new Set(DEFAULT_DECK.pairs.map(({ word }) => word));
 const byId = (id) => document.getElementById(id);
 const words = byId("words");
 const pictures = byId("pictures");
@@ -24,12 +32,16 @@ const speech = window.speechSynthesis;
 let soundEnabled = true;
 let activeAudio;
 let activeSpeech;
-let deck = readDeck();
+let customDeck = readDeck();
+let activeRound = customDeck ? -1 : 0;
+let deck = customDeck || FRUIT_DECKS[0];
+let mode = "match";
 let draftImages = [];
 let editorSession = 0;
 let loadingImages = 0;
 let selections;
 let found;
+let listening;
 
 function validateDeck(value) {
   if (typeof value?.title !== "string" || !value.title.trim() ||
@@ -47,7 +59,7 @@ function validateDeck(value) {
     if (seen.has(key)) throw new Error(`Слово «${word}» повторяется. Введи разные слова.`);
     seen.add(key);
     const image = pair.image;
-    const builtIn = Number.isInteger(image) && image >= 0 && image < PAIR_COUNT;
+    const builtIn = Number.isInteger(image) && image >= 0 && image < PAIR_COUNT * FRUIT_DECKS.length;
     const uploaded = typeof image === "string" && image.length < 1500000 &&
       /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image);
     if (!builtIn && !uploaded) throw new Error(`Проверь картинку в паре № ${index + 1}.`);
@@ -59,9 +71,9 @@ function validateDeck(value) {
 function readDeck() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? validateDeck(JSON.parse(saved)) : DEFAULT_DECK;
+    return saved ? validateDeck(JSON.parse(saved)) : null;
   } catch {
-    return DEFAULT_DECK;
+    return null;
   }
 }
 
@@ -77,8 +89,10 @@ function shuffle(items) {
 function makeArt(image) {
   if (Number.isInteger(image)) {
     const art = document.createElement("span");
-    art.className = "art sprite";
-    art.style.backgroundPosition = `${image % 3 * 50}% ${Math.floor(image / 3) * 100}%`;
+    const round = Math.floor(image / PAIR_COUNT) + 1;
+    const cell = image % PAIR_COUNT;
+    art.className = `art sprite sprite-${round}`;
+    art.style.backgroundPosition = `${cell % 3 * 50}% ${Math.floor(cell / 3) * 100}%`;
     art.setAttribute("aria-hidden", "true");
     return art;
   }
@@ -89,12 +103,55 @@ function makeArt(image) {
   return art;
 }
 
+function drawRounds() {
+  const choices = FRUIT_DECKS.map((_, index) => [index, `Раунд ${index + 1}`]);
+  if (customDeck) choices.push([-1, "Мой набор"]);
+  byId("rounds").replaceChildren(...choices.map(([index, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button secondary";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(index === activeRound));
+    button.addEventListener("click", () => {
+      if (index !== activeRound) {
+        openRound(index);
+        byId("rounds").querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
+    });
+    return button;
+  }));
+}
+
+function openRound(index, message) {
+  activeRound = index;
+  deck = FRUIT_DECKS[index] || customDeck;
+  drawRounds();
+  showActivity(mode, message);
+}
+
+function showActivity(next, message) {
+  stopPronunciation();
+  mode = next;
+  document.querySelectorAll("[data-mode]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  });
+  Object.keys(MODE_HELP).forEach((name) => {
+    byId(`${name}-activity`).hidden = name !== mode;
+  });
+  byId("instructions").textContent = MODE_HELP[mode];
+  byId("match-progress").hidden = mode !== "match";
+  byId("topic").textContent = activeRound >= 0 ? `Fruit · Раунд ${activeRound + 1} из ${FRUIT_DECKS.length}` : deck.title;
+  if (mode === "match") startRound(message);
+  if (mode === "listen") startListening();
+  if (mode === "shop") newOrder();
+}
+
 function startRound(message = "Выбери слово или картинку.") {
   stopPronunciation();
   soundMessage.textContent = "";
   selections = { word: null, picture: null };
   found = 0;
-  byId("topic").textContent = deck.title;
+  byId("next-round").hidden = true;
   const ids = deck.pairs.map((_, index) => index);
   const wordOrder = shuffle(ids);
   const pictureOrder = shuffle(ids);
@@ -107,20 +164,27 @@ function startRound(message = "Выбери слово или картинку."
   setFeedback(message);
 }
 
+function makePictureCard(id, position, activityDeck = deck) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "card picture";
+  button.dataset.pair = String(id);
+  button.append(makeArt(activityDeck.pairs[id].image));
+  button.setAttribute("aria-label", `Картинка ${position + 1}`);
+  return button;
+}
+
 function drawCards(container, side, order) {
   container.replaceChildren(...order.map((id, position) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `card ${side}`;
-    button.dataset.pair = String(id);
-    button.setAttribute("aria-pressed", "false");
+    const button = side === "picture" ? makePictureCard(id, position) : document.createElement("button");
     if (side === "word") {
+      button.type = "button";
+      button.className = "card word";
+      button.dataset.pair = String(id);
       button.textContent = deck.pairs[id].word;
       button.lang = "en-GB";
-    } else {
-      button.append(makeArt(deck.pairs[id].image));
-      button.setAttribute("aria-label", `Картинка ${position + 1}`);
     }
+    button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => {
       if (side === "word") pronounce(deck.pairs[id].word);
       selectCard(side, button);
@@ -138,27 +202,31 @@ function stopPronunciation() {
   }
 }
 
-function pronounce(word) {
-  if (!soundEnabled) return;
+function playRecording(path, status) {
+  const audio = new Audio(path);
+  activeAudio = audio;
+  return audio.play().then(() => activeAudio === audio).catch(() => {
+    if (activeAudio === audio) status.textContent = "Не удалось воспроизвести запись. Попробуй ещё раз.";
+    return false;
+  });
+}
+
+function pronounce(word, status = soundMessage, manual = false) {
+  if (!manual && !soundEnabled) return false;
   stopPronunciation();
-  soundMessage.textContent = "";
+  status.textContent = "";
 
   const key = word.toLowerCase();
   if (RECORDED_WORDS.has(key)) {
-    const audio = new Audio(`audio/fable/${key}.wav`);
-    activeAudio = audio;
-    audio.play().catch(() => {
-      if (activeAudio === audio) soundMessage.textContent = "Не удалось воспроизвести запись слова.";
-    });
-    return;
+    return playRecording(`audio/fable/${key}.wav`, status);
   }
 
   const voice = speech?.getVoices().find((item) =>
     item.localService && item.lang.replace("_", "-").toLowerCase() === "en-gb" &&
     /^(Daniel|Arthur|Eddy|Reed|Grandpa)\b/i.test(item.name));
   if (!voice) {
-    soundMessage.textContent = "Для нового слова нужен британский мужской голос, доступный в браузере.";
-    return;
+    status.textContent = "Для нового слова нужен британский мужской голос, доступный в браузере.";
+    return false;
   }
   const utterance = new SpeechSynthesisUtterance(word);
   utterance.voice = voice;
@@ -170,10 +238,11 @@ function pronounce(word) {
   utterance.onerror = () => {
     if (activeSpeech !== utterance) return;
     activeSpeech = null;
-    soundMessage.textContent = "Браузер не смог озвучить это слово.";
+    status.textContent = "Браузер не смог озвучить это слово.";
   };
   activeSpeech = utterance;
   speech.speak(utterance);
+  return true;
 }
 
 soundButton.addEventListener("click", () => {
@@ -218,8 +287,120 @@ function selectCard(side, button) {
   updateProgress();
   const complete = found === PAIR_COUNT;
   setFeedback(complete ? "Все шесть пар найдены! Отличная работа!" : "Верно! Найди следующую пару.", "success");
-  (words.querySelector(".card:enabled") || byId("restart")).focus({ preventScroll: true });
+  const nextAvailable = complete && activeRound >= 0 && activeRound < FRUIT_DECKS.length - 1;
+  byId("next-round").hidden = !nextAvailable;
+  (words.querySelector(".card:enabled") || byId(nextAvailable ? "next-round" : "restart")).focus({ preventScroll: true });
 }
+
+function startListening() {
+  listening = { order: shuffle(deck.pairs.map((_, index) => index)), position: 0 };
+  drawListeningQuestion();
+}
+
+function drawListeningQuestion() {
+  stopPronunciation();
+  const { position, order } = listening;
+  byId("listen-restart").hidden = true;
+  byId("listen-next").hidden = true;
+  byId("listen-play").disabled = false;
+  byId("listen-count").textContent = `Слово ${position + 1} из ${PAIR_COUNT}`;
+  byId("listen-feedback").textContent = "Нажми «Послушать».";
+  const cards = shuffle(order).map((id, index) => {
+    const button = makePictureCard(id, index);
+    button.disabled = true;
+    button.addEventListener("click", () => checkListeningAnswer(id, button));
+    return button;
+  });
+  byId("listen-pictures").replaceChildren(...cards);
+}
+
+function checkListeningAnswer(id, button) {
+  const { order, position } = listening;
+  const status = byId("listen-feedback");
+  if (id !== order[position]) {
+    status.textContent = "Послушай ещё раз или попробуй другую картинку.";
+    return;
+  }
+  button.classList.add("matched");
+  byId("listen-pictures").querySelectorAll("button").forEach((card) => { card.disabled = true; });
+  byId("listen-play").disabled = true;
+  const complete = position + 1 === PAIR_COUNT;
+  status.textContent = complete ? "Все шесть слов угаданы на слух!" : "Верно! Готов к следующему слову?";
+  const next = byId(complete ? "listen-restart" : "listen-next");
+  next.hidden = false;
+  next.focus({ preventScroll: true });
+}
+
+byId("listen-play").addEventListener("click", async () => {
+  const attempt = listening;
+  const { order, position } = attempt;
+  const status = byId("listen-feedback");
+  const player = byId("listen-play");
+  player.disabled = true;
+  const cards = byId("listen-pictures").querySelectorAll("button");
+  cards.forEach((button) => { button.disabled = true; });
+  const ready = await pronounce(deck.pairs[order[position]].word, status, true);
+  if (mode !== "listen" || listening !== attempt || listening.position !== position) return;
+  player.disabled = false;
+  if (ready) {
+    status.textContent = "Какой фрукт ты услышал?";
+    cards.forEach((button) => { button.disabled = false; });
+  }
+});
+byId("listen-next").addEventListener("click", () => {
+  listening.position++;
+  drawListeningQuestion();
+  byId("listen-play").focus({ preventScroll: true });
+});
+byId("listen-restart").addEventListener("click", () => {
+  startListening();
+  byId("listen-play").focus({ preventScroll: true });
+});
+
+function newOrder() {
+  stopPronunciation();
+  byId("shop-feedback").textContent = "";
+  const shopDeck = FRUIT_DECKS[activeRound] || FRUIT_DECKS[0];
+  const order = shuffle(shopDeck.pairs).slice(0, 2);
+  byId("shop-pictures").replaceChildren(...order.map(({ image, word }) => {
+    const card = document.createElement("figure");
+    card.className = "card picture";
+    card.append(makeArt(image));
+    card.setAttribute("role", "img");
+    card.setAttribute("aria-label", word);
+    return card;
+  }));
+  const items = order.map(({ word }) => {
+    if (word === "grapes") return "some grapes";
+    return `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+  });
+  byId("shop-model").replaceChildren(...[
+    `Can I have ${items.join(" and ")}, please?`,
+    "Here you are!",
+    "Thank you!",
+  ].map((line) => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = line;
+    return paragraph;
+  }));
+  byId("shop-model").hidden = true;
+  byId("shop-reveal").setAttribute("aria-expanded", "false");
+  byId("shop-reveal").textContent = "Показать фразу";
+}
+
+byId("shop-next").addEventListener("click", newOrder);
+byId("shop-reveal").addEventListener("click", () => {
+  const model = byId("shop-model");
+  model.hidden = !model.hidden;
+  byId("shop-reveal").setAttribute("aria-expanded", String(!model.hidden));
+  byId("shop-reveal").textContent = model.hidden ? "Показать фразу" : "Скрыть фразу";
+});
+byId("shop-sample").addEventListener("click", () => {
+  stopPronunciation();
+  const status = byId("shop-feedback");
+  status.textContent = "";
+  playRecording("audio/fable/fruit-shop-example.wav", status);
+});
 
 function setFeedback(message, style = "") {
   feedback.textContent = message;
@@ -325,19 +506,20 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (loadingImages) return;
   try {
-    deck = collectDraft();
+    customDeck = collectDraft();
   } catch (error) {
     editorMessage.textContent = error.message;
     return;
   }
   let message = "Набор сохранён. Начинай играть!";
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(deck));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(customDeck));
   } catch {
     message = "Набор открыт на этот урок. Чтобы сохранить его на будущее, скачай набор в редакторе.";
   }
   editor.close();
-  startRound(message);
+  mode = "match";
+  openRound(-1, message);
 });
 
 byId("download").addEventListener("click", () => {
@@ -391,4 +573,13 @@ byId("open-editor").addEventListener("click", () => {
 byId("close-editor").addEventListener("click", () => editor.close());
 editor.addEventListener("close", () => editorSession++);
 byId("restart").addEventListener("click", () => startRound());
-startRound();
+byId("next-round").addEventListener("click", () => {
+  openRound(activeRound + 1);
+  byId("words").querySelector(".card")?.focus({ preventScroll: true });
+});
+document.querySelectorAll("[data-mode]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (mode !== button.dataset.mode) showActivity(button.dataset.mode);
+  });
+});
+openRound(activeRound);

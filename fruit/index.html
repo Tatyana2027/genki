@@ -20,16 +20,26 @@
       <div>
         <p class="topic" id="topic"></p>
         <h1 id="game-title" lang="en">Match Quest</h1>
-        <p class="instructions">Выбери слово и найди к нему картинку.</p>
+        <p class="instructions" id="instructions">Выбери слово и найди к нему картинку.</p>
       </div>
-      <div class="progress-card">
+      <div class="progress-card" id="match-progress">
         <label for="progress">Найдено пар</label>
         <p class="progress-count" id="progress-count">0 <span>/ 6</span></p>
         <progress id="progress" max="6" value="0">0 из 6</progress>
       </div>
     </section>
 
-    <section class="board" aria-label="Игровое поле">
+    <div class="lesson-nav">
+      <nav class="mode-switch" aria-label="Задания">
+        <button class="button secondary mode" type="button" data-mode="match" aria-pressed="true">Найди пару</button>
+        <button class="button secondary mode" type="button" data-mode="listen" aria-pressed="false">На слух</button>
+        <button class="button secondary mode" type="button" data-mode="shop" aria-pressed="false">Fruit Shop</button>
+      </nav>
+      <nav id="rounds" class="round-switch" aria-label="Раунды"></nav>
+    </div>
+
+    <div id="match-activity">
+      <section class="board" aria-label="Игровое поле">
       <div class="side">
         <div class="side-heading">
           <h2 id="words-title">Слова <span lang="en">Words</span></h2>
@@ -42,12 +52,49 @@
         <h2 id="pictures-title">Картинки <span lang="en">Pictures</span></h2>
         <div id="pictures" class="cards" role="group" aria-labelledby="pictures-title"></div>
       </div>
+      </section>
+
+      <div class="round-footer">
+        <p id="feedback" role="status"></p>
+        <div class="activity-actions">
+          <button id="restart" class="button secondary" type="button">↻ <span>Переиграть</span></button>
+          <button id="next-round" class="button primary" type="button" hidden>Следующий раунд →</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="listen-activity" class="activity-panel" aria-labelledby="listen-title" hidden>
+      <div class="activity-heading">
+        <div>
+          <h2 id="listen-title">Listen &amp; Point</h2>
+          <p id="listen-count"></p>
+        </div>
+        <button id="listen-play" class="button primary" type="button">♫ Послушать</button>
+      </div>
+      <div id="listen-pictures" class="cards activity-cards" role="group" aria-label="Выбери картинку"></div>
+      <div class="round-footer">
+        <p id="listen-feedback" role="status"></p>
+        <button id="listen-next" class="button secondary" type="button" hidden>Следующее слово →</button>
+      </div>
+      <button id="listen-restart" class="button secondary" type="button" hidden>↻ Переиграть</button>
     </section>
 
-    <div class="round-footer">
-      <p id="feedback" role="status"></p>
-      <button id="restart" class="button secondary" type="button">↻ <span>Новый раунд</span></button>
-    </div>
+    <section id="shop-activity" class="activity-panel" aria-labelledby="shop-title" hidden>
+      <div class="activity-heading">
+        <div>
+          <h2 id="shop-title">Fruit Shop</h2>
+          <p>Покупатель просит два фрукта. Продавец повторяет заказ и говорит «Here you are!».</p>
+        </div>
+        <button id="shop-next" class="button primary" type="button">Новый заказ</button>
+      </div>
+      <div id="shop-pictures" class="cards shop-cards" role="group" aria-label="Фрукты в заказе"></div>
+      <div class="activity-actions shop-actions">
+        <button id="shop-reveal" class="button secondary" type="button" aria-controls="shop-model" aria-expanded="false">Показать фразу</button>
+        <button id="shop-sample" class="button secondary" type="button">♫ Пример диалога</button>
+      </div>
+      <div id="shop-model" class="shop-model" lang="en-GB" hidden></div>
+      <p id="shop-feedback" role="status"></p>
+    </section>
     <noscript>Чтобы сыграть, включи JavaScript в браузере.</noscript>
   </main>
 
