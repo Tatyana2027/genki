@@ -83,17 +83,27 @@
       <div class="activity-heading">
         <div>
           <h2 id="shop-title">Fruit Shop</h2>
-          <p>Покупатель просит два фрукта. Продавец повторяет заказ и говорит «Here you are!».</p>
+          <p>Ты продавец. Послушай покупателя и положи в корзину два фрукта из заказа.</p>
         </div>
-        <button id="shop-next" class="button primary" type="button">Новый заказ</button>
+        <button id="shop-listen" class="button primary" type="button">♫ Послушать заказ</button>
       </div>
-      <div id="shop-pictures" class="cards shop-cards" role="group" aria-label="Фрукты в заказе"></div>
+      <div class="shop-board">
+        <div>
+          <h3 id="shop-fruit-title">Фрукты на прилавке</h3>
+          <div id="shop-pictures" class="cards shop-cards" role="group" aria-labelledby="shop-fruit-title"></div>
+        </div>
+        <div class="basket">
+          <h3 id="shop-basket-title">Корзина <span id="shop-count">0 / 2</span></h3>
+          <div id="shop-basket" class="cards basket-cards" role="group" aria-labelledby="shop-basket-title"></div>
+        </div>
+      </div>
+      <p id="shop-feedback" role="status"></p>
       <div class="activity-actions shop-actions">
-        <button id="shop-reveal" class="button secondary" type="button" aria-controls="shop-model" aria-expanded="false">Показать фразу</button>
-        <button id="shop-sample" class="button secondary" type="button">♫ Пример диалога</button>
+        <button id="shop-check" class="button primary" type="button" disabled>Проверить корзину</button>
+        <button id="shop-next" class="button secondary" type="button">Новый заказ</button>
+        <button id="shop-reveal" class="button secondary" type="button" aria-controls="shop-model" aria-expanded="false" hidden>Показать фразу</button>
       </div>
       <div id="shop-model" class="shop-model" lang="en-GB" hidden></div>
-      <p id="shop-feedback" role="status"></p>
     </section>
     <noscript>Чтобы сыграть, включи JavaScript в браузере.</noscript>
   </main>

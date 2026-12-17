@@ -77,14 +77,24 @@ progress::-moz-progress-bar { background: #ffce86; }
 .activity-heading p { margin: 5px 0 0; color: var(--muted); font-size: .92rem; }
 .activity-heading button { flex-shrink: 0; }
 .activity-cards { max-width: 760px; }
-.shop-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 360px; }
-.shop-cards .card { margin: 0; }
+.shop-board { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.shop-board h3 { margin: 0 0 8px; font-size: .99rem; }
+.shop-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shop-cards .card:disabled, .basket .card:disabled { cursor: default; }
+.basket { min-width: 0; background: #f7effa; border: 1px solid #e8d9ef; border-radius: 16px; padding: 10px; }
+.basket h3 { display: flex; justify-content: space-between; gap: 4px; }
+.basket h3 span { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.basket-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.basket-slot { min-height: clamp(61px, 10vw, 118px); border: 2px dashed #d9c4e7; border-radius: 14px; background: #fff9; }
+.basket-complete { background: #edf9f1; border-color: #9dc9ac; }
 .shop-actions { margin-top: 12px; }
 .shop-model { margin-top: 12px; padding: 12px; border-radius: 12px; color: #361c61; background: #f1e9ff; font-weight: 700; }
 .shop-model p { margin: 0 0 4px; }
 .shop-model p:last-child { margin-bottom: 0; }
 #shop-feedback { margin: 0; color: var(--muted); font-size: .85rem; }
 #shop-feedback:not(:empty) { margin-top: 8px; }
+#shop-feedback.success { color: #246242; }
+#shop-feedback.retry { color: #8c3657; }
 #listen-next { flex-shrink: 0; }
 #listen-restart { margin-top: 8px; }
 
@@ -126,6 +136,8 @@ dialog::backdrop { background: #22153db0; }
   .button { padding-inline: 8px; font-size: .76rem; }
   .side-heading h2 span { display: none; }
   .sound { padding-inline: 4px; font-size: .7rem; }
+  .shop-board { grid-template-columns: 1fr; gap: 9px; }
+  .basket { max-width: 260px; }
   .edit-pair { grid-template-columns: 15px 40px minmax(0, 1fr) max-content; gap: 5px; }
   .preview { width: 40px; height: 40px; }
   .preview .art { width: 40px; height: 40px; }

@@ -11,10 +11,24 @@ const FRUIT_DECKS = [
   pairs: words.map((word, index) => ({ word, image: round * PAIR_COUNT + index })),
 }));
 const RECORDED_WORDS = new Set(FRUIT_DECKS.flatMap(({ pairs }) => pairs.map(({ word }) => word)));
+const SHOP_ORDERS = [
+  [["apple", "pear"], ["banana", "grapes"], ["orange", "strawberry"], ["apple", "strawberry"]],
+  [["peach", "plum"], ["kiwi", "mango"], ["pineapple", "watermelon"], ["plum", "mango"]],
+  [["cherry", "lemon"], ["lime", "blueberry"], ["raspberry", "blackberry"], ["cherry", "blackberry"]],
+];
+const SHOP_PORTIONS = {
+  grapes: "some grapes",
+  watermelon: "some watermelon",
+  cherry: "some cherries",
+  raspberry: "some raspberries",
+  blueberry: "some blueberries",
+  blackberry: "some blackberries",
+};
+const SHOP_BASKET_SIZE = 2;
 const MODE_HELP = {
   match: "Выбери слово и найди к нему картинку.",
   listen: "Послушай слово и выбери картинку.",
-  shop: "Посмотри на заказ и разыграй диалог.",
+  shop: "Послушай заказ и собери фрукты.",
 };
 const byId = (id) => document.getElementById(id);
 const words = byId("words");
@@ -42,6 +56,7 @@ let loadingImages = 0;
 let selections;
 let found;
 let listening;
+let shop;
 
 function validateDeck(value) {
   if (typeof value?.title !== "string" || !value.title.trim() ||
@@ -105,7 +120,7 @@ function makeArt(image) {
 
 function drawRounds() {
   const choices = FRUIT_DECKS.map((_, index) => [index, `Раунд ${index + 1}`]);
-  if (customDeck) choices.push([-1, "Мой набор"]);
+  if (customDeck && mode !== "shop") choices.push([-1, "Мой набор"]);
   byId("rounds").replaceChildren(...choices.map(([index, label]) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -125,13 +140,17 @@ function drawRounds() {
 function openRound(index, message) {
   activeRound = index;
   deck = FRUIT_DECKS[index] || customDeck;
-  drawRounds();
   showActivity(mode, message);
 }
 
 function showActivity(next, message) {
   stopPronunciation();
   mode = next;
+  if (mode === "shop" && activeRound < 0) {
+    activeRound = 0;
+    deck = FRUIT_DECKS[activeRound];
+  }
+  drawRounds();
   document.querySelectorAll("[data-mode]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   });
@@ -203,6 +222,7 @@ function stopPronunciation() {
 }
 
 function playRecording(path, status) {
+  stopPronunciation();
   const audio = new Audio(path);
   activeAudio = audio;
   return audio.play().then(() => activeAudio === audio).catch(() => {
@@ -213,7 +233,6 @@ function playRecording(path, status) {
 
 function pronounce(word, status = soundMessage, manual = false) {
   if (!manual && !soundEnabled) return false;
-  stopPronunciation();
   status.textContent = "";
 
   const key = word.toLowerCase();
@@ -221,6 +240,7 @@ function pronounce(word, status = soundMessage, manual = false) {
     return playRecording(`audio/fable/${key}.wav`, status);
   }
 
+  stopPronunciation();
   const voice = speech?.getVoices().find((item) =>
     item.localService && item.lang.replace("_", "-").toLowerCase() === "en-gb" &&
     /^(Daniel|Arthur|Eddy|Reed|Grandpa)\b/i.test(item.name));
@@ -359,21 +379,19 @@ byId("listen-restart").addEventListener("click", () => {
 
 function newOrder() {
   stopPronunciation();
-  byId("shop-feedback").textContent = "";
-  const shopDeck = FRUIT_DECKS[activeRound] || FRUIT_DECKS[0];
-  const order = shuffle(shopDeck.pairs).slice(0, 2);
-  byId("shop-pictures").replaceChildren(...order.map(({ image, word }) => {
-    const card = document.createElement("figure");
-    card.className = "card picture";
-    card.append(makeArt(image));
-    card.setAttribute("role", "img");
-    card.setAttribute("aria-label", word);
+  const choices = SHOP_ORDERS[activeRound].filter((order) => order !== shop?.order);
+  shop = { order: shuffle(choices)[0], picked: new Set(), heard: false, complete: false };
+  byId("shop-listen").disabled = false;
+  byId("shop-listen").textContent = "♫ Послушать заказ";
+  byId("shop-pictures").replaceChildren(...shuffle(deck.pairs.map((_, index) => index)).map((id, position) => {
+    const word = deck.pairs[id].word;
+    const card = makePictureCard(id, position);
+    card.dataset.word = word;
+    card.setAttribute("aria-label", `Фрукт ${position + 1}, ${word}`);
+    card.addEventListener("click", () => toggleShopFruit(word));
     return card;
   }));
-  const items = order.map(({ word }) => {
-    if (word === "grapes") return "some grapes";
-    return `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
-  });
+  const items = shop.order.map((word) => SHOP_PORTIONS[word] || `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`);
   byId("shop-model").replaceChildren(...[
     `Can I have ${items.join(" and ")}, please?`,
     "Here you are!",
@@ -384,22 +402,105 @@ function newOrder() {
     return paragraph;
   }));
   byId("shop-model").hidden = true;
-  byId("shop-reveal").setAttribute("aria-expanded", "false");
-  byId("shop-reveal").textContent = "Показать фразу";
+  const reveal = byId("shop-reveal");
+  reveal.hidden = true;
+  reveal.setAttribute("aria-expanded", "false");
+  reveal.textContent = "Показать фразу";
+  renderBasket();
+  setShopFeedback("Нажми «Послушать заказ».");
 }
 
-byId("shop-next").addEventListener("click", newOrder);
+function renderBasket() {
+  const basket = byId("shop-basket");
+  basket.parentElement.classList.toggle("basket-complete", shop.complete);
+  byId("shop-count").textContent = `${shop.picked.size} / ${SHOP_BASKET_SIZE}`;
+  byId("shop-pictures").querySelectorAll("button").forEach((card) => {
+    card.disabled = !shop.heard || shop.complete;
+    card.setAttribute("aria-pressed", String(shop.picked.has(card.dataset.word)));
+  });
+  const items = Array.from(shop.picked, (word) => {
+    const index = deck.pairs.findIndex((pair) => pair.word === word);
+    const card = makePictureCard(index, index);
+    card.disabled = shop.complete;
+    card.setAttribute("aria-label", `Убрать из корзины: ${word}`);
+    card.addEventListener("click", () => {
+      toggleShopFruit(word);
+      byId("shop-pictures").querySelector(`[data-word="${word}"]`)?.focus({ preventScroll: true });
+    });
+    return card;
+  });
+  for (let index = items.length; index < SHOP_BASKET_SIZE; index++) {
+    const empty = document.createElement("span");
+    empty.className = "basket-slot";
+    empty.setAttribute("aria-hidden", "true");
+    items.push(empty);
+  }
+  basket.replaceChildren(...items);
+  byId("shop-check").disabled = !shop.heard || shop.complete || shop.picked.size !== SHOP_BASKET_SIZE;
+}
+
+function setShopFeedback(message, style = "") {
+  const status = byId("shop-feedback");
+  status.textContent = message;
+  status.className = style;
+}
+
+function toggleShopFruit(word) {
+  if (!shop.heard || shop.complete) return;
+  if (shop.picked.has(word)) {
+    shop.picked.delete(word);
+  } else if (shop.picked.size < SHOP_BASKET_SIZE) {
+    shop.picked.add(word);
+  } else {
+    setShopFeedback("Корзина полна. Нажми на фрукт в корзине, чтобы его убрать.", "retry");
+    return;
+  }
+  renderBasket();
+  setShopFeedback(shop.picked.size === SHOP_BASKET_SIZE
+    ? "Оба фрукта в корзине. Проверь заказ."
+    : "Нажми на фрукт, чтобы положить его в корзину.");
+}
+
+byId("shop-listen").addEventListener("click", async () => {
+  const attempt = shop;
+  const button = byId("shop-listen");
+  const status = byId("shop-feedback");
+  button.disabled = true;
+  const ready = await playRecording(`audio/fable/orders/${attempt.order.join("-")}.wav`, status);
+  if (mode !== "shop" || shop !== attempt) return;
+  button.disabled = false;
+  if (!ready) return;
+  if (!attempt.heard) {
+    attempt.heard = true;
+    renderBasket();
+    setShopFeedback("Нажми на два фрукта, которые попросил покупатель.");
+  }
+  button.textContent = "♫ Послушать ещё раз";
+});
+byId("shop-check").addEventListener("click", () => {
+  if (!shop.heard || shop.complete || shop.picked.size !== SHOP_BASKET_SIZE) return;
+  const correct = shop.order.filter((word) => shop.picked.has(word)).length;
+  if (correct !== SHOP_BASKET_SIZE) {
+    setShopFeedback(correct === 1
+      ? "Один фрукт подходит. Послушай заказ ещё раз и проверь второй."
+      : "Эти фрукты не из заказа. Послушай ещё раз и попробуй заменить их.", "retry");
+    return;
+  }
+  shop.complete = true;
+  renderBasket();
+  byId("shop-reveal").hidden = false;
+  setShopFeedback("Заказ собран! Скажи покупателю «Here you are!»", "success");
+  byId("shop-next").focus({ preventScroll: true });
+});
+byId("shop-next").addEventListener("click", () => {
+  newOrder();
+  byId("shop-listen").focus({ preventScroll: true });
+});
 byId("shop-reveal").addEventListener("click", () => {
   const model = byId("shop-model");
   model.hidden = !model.hidden;
   byId("shop-reveal").setAttribute("aria-expanded", String(!model.hidden));
   byId("shop-reveal").textContent = model.hidden ? "Показать фразу" : "Скрыть фразу";
-});
-byId("shop-sample").addEventListener("click", () => {
-  stopPronunciation();
-  const status = byId("shop-feedback");
-  status.textContent = "";
-  playRecording("audio/fable/fruit-shop-example.wav", status);
 });
 
 function setFeedback(message, style = "") {
