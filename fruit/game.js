@@ -12,19 +12,38 @@ const FRUIT_DECKS = [
 }));
 const RECORDED_WORDS = new Set(FRUIT_DECKS.flatMap(({ pairs }) => pairs.map(({ word }) => word)));
 const SHOP_ORDERS = [
-  [["apple", "pear"], ["banana", "grapes"], ["orange", "strawberry"], ["apple", "strawberry"]],
-  [["peach", "plum"], ["kiwi", "mango"], ["pineapple", "watermelon"], ["plum", "mango"]],
-  [["cherry", "lemon"], ["lime", "blueberry"], ["raspberry", "blackberry"], ["cherry", "blackberry"]],
+  [[["apple", 2], ["banana", 3]], [["orange", 1], ["pear", 2]],
+    [["grapes", 2], ["strawberry", 3]], [["apple", 3], ["orange", 2]]],
+  [[["peach", 3], ["plum", 2]], [["kiwi", 1], ["mango", 3]],
+    [["pineapple", 1], ["watermelon", 2]], [["plum", 3], ["mango", 2]]],
+  [[["cherry", 3], ["lemon", 1]], [["lime", 2], ["blueberry", 3]],
+    [["raspberry", 2], ["blackberry", 3]], [["cherry", 2], ["blackberry", 1]]],
 ];
-const SHOP_PORTIONS = {
-  grapes: "some grapes",
-  watermelon: "some watermelon",
-  cherry: "some cherries",
-  raspberry: "some raspberries",
-  blueberry: "some blueberries",
-  blackberry: "some blackberries",
+const SHOP_NOUNS = {
+  grapes: ["bunch of grapes", "bunches of grapes"],
+  watermelon: ["slice of watermelon", "slices of watermelon"],
+  cherry: ["cherry", "cherries"],
+  blueberry: ["blueberry", "blueberries"],
+  raspberry: ["raspberry", "raspberries"],
+  blackberry: ["blackberry", "blackberries"],
+  strawberry: ["strawberry", "strawberries"],
+  peach: ["peach", "peaches"],
+  mango: ["mango", "mangoes"],
 };
-const SHOP_BASKET_SIZE = 2;
+const SHOP_NUMBERS = ["", "one", "two", "three"];
+
+function shopRequest(order) {
+  const items = order.map(([word, quantity]) => {
+    const forms = SHOP_NOUNS[word] || [word, `${word}s`];
+    return `${SHOP_NUMBERS[quantity]} ${forms[quantity === 1 ? 0 : 1]}`;
+  });
+  return `Can I have ${items.join(" and ")}, please?`;
+}
+
+function shopRecordingName(order) {
+  return order.flat().join("-") + ".wav";
+}
+
 const MODE_HELP = {
   match: "Выбери слово и найди к нему картинку.",
   listen: "Послушай слово и выбери картинку.",
@@ -379,21 +398,25 @@ byId("listen-restart").addEventListener("click", () => {
 
 function newOrder() {
   stopPronunciation();
-  const choices = SHOP_ORDERS[activeRound].filter((order) => order !== shop?.order);
-  shop = { order: shuffle(choices)[0], picked: new Set(), heard: false, complete: false };
+  const orders = SHOP_ORDERS[activeRound];
+  const choices = orders.filter((order) => order !== shop?.order);
+  const order = shop?.round === activeRound ? shuffle(choices)[0] : orders[0];
+  shop = { round: activeRound, order, picked: new Map(), heard: false, complete: false };
   byId("shop-listen").disabled = false;
   byId("shop-listen").textContent = "♫ Послушать заказ";
   byId("shop-pictures").replaceChildren(...shuffle(deck.pairs.map((_, index) => index)).map((id, position) => {
     const word = deck.pairs[id].word;
     const card = makePictureCard(id, position);
     card.dataset.word = word;
-    card.setAttribute("aria-label", `Фрукт ${position + 1}, ${word}`);
-    card.addEventListener("click", () => toggleShopFruit(word));
+    const count = document.createElement("span");
+    count.className = "shop-card-count";
+    count.setAttribute("aria-hidden", "true");
+    card.append(count);
+    card.addEventListener("click", () => changeShopQuantity(word, 1));
     return card;
   }));
-  const items = shop.order.map((word) => SHOP_PORTIONS[word] || `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`);
   byId("shop-model").replaceChildren(...[
-    `Can I have ${items.join(" and ")}, please?`,
+    shopRequest(order),
     "Here you are!",
     "Thank you!",
   ].map((line) => {
@@ -413,30 +436,50 @@ function newOrder() {
 function renderBasket() {
   const basket = byId("shop-basket");
   basket.parentElement.classList.toggle("basket-complete", shop.complete);
-  byId("shop-count").textContent = `${shop.picked.size} / ${SHOP_BASKET_SIZE}`;
+  const total = [...shop.picked.values()].reduce((sum, quantity) => sum + quantity, 0);
+  byId("shop-count").textContent = String(total);
   byId("shop-pictures").querySelectorAll("button").forEach((card) => {
+    const word = card.dataset.word;
+    const quantity = shop.picked.get(word) || 0;
+    const badge = card.querySelector(".shop-card-count");
+    badge.hidden = quantity === 0;
+    badge.textContent = `×${quantity}`;
     card.disabled = !shop.heard || shop.complete;
-    card.setAttribute("aria-pressed", String(shop.picked.has(card.dataset.word)));
+    card.classList.toggle("in-basket", quantity > 0);
+    card.setAttribute("aria-label", `Добавить ${word}. В корзине: ${quantity}`);
   });
-  const items = Array.from(shop.picked, (word) => {
-    const index = deck.pairs.findIndex((pair) => pair.word === word);
-    const card = makePictureCard(index, index);
-    card.disabled = shop.complete;
-    card.setAttribute("aria-label", `Убрать из корзины: ${word}`);
-    card.addEventListener("click", () => {
-      toggleShopFruit(word);
-      byId("shop-pictures").querySelector(`[data-word="${word}"]`)?.focus({ preventScroll: true });
+  const items = Array.from(shop.picked, ([word, quantity]) => {
+    const { image } = deck.pairs.find((pair) => pair.word === word);
+    const item = document.createElement("div");
+    item.className = "basket-item";
+    const count = document.createElement("span");
+    count.className = "basket-quantity";
+    count.textContent = `×${quantity}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button secondary basket-remove";
+    remove.dataset.remove = word;
+    remove.disabled = shop.complete;
+    remove.textContent = "−";
+    remove.setAttribute("aria-label", `Убрать один ${word}. В корзине: ${quantity}`);
+    remove.addEventListener("click", () => {
+      changeShopQuantity(word, -1);
+      const target = shop.picked.has(word)
+        ? basket.querySelector(`[data-remove="${word}"]`)
+        : byId("shop-pictures").querySelector(`[data-word="${word}"]`);
+      target?.focus({ preventScroll: true });
     });
-    return card;
+    item.append(makeArt(image), count, remove);
+    return item;
   });
-  for (let index = items.length; index < SHOP_BASKET_SIZE; index++) {
-    const empty = document.createElement("span");
-    empty.className = "basket-slot";
-    empty.setAttribute("aria-hidden", "true");
+  if (items.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "basket-empty";
+    empty.textContent = "Пока пусто";
     items.push(empty);
   }
   basket.replaceChildren(...items);
-  byId("shop-check").disabled = !shop.heard || shop.complete || shop.picked.size !== SHOP_BASKET_SIZE;
+  byId("shop-check").disabled = !shop.heard || shop.complete || total === 0;
 }
 
 function setShopFeedback(message, style = "") {
@@ -445,20 +488,16 @@ function setShopFeedback(message, style = "") {
   status.className = style;
 }
 
-function toggleShopFruit(word) {
+function changeShopQuantity(word, change) {
   if (!shop.heard || shop.complete) return;
-  if (shop.picked.has(word)) {
+  const quantity = (shop.picked.get(word) || 0) + change;
+  if (quantity <= 0) {
     shop.picked.delete(word);
-  } else if (shop.picked.size < SHOP_BASKET_SIZE) {
-    shop.picked.add(word);
   } else {
-    setShopFeedback("Корзина полна. Нажми на фрукт в корзине, чтобы его убрать.", "retry");
-    return;
+    shop.picked.set(word, quantity);
   }
   renderBasket();
-  setShopFeedback(shop.picked.size === SHOP_BASKET_SIZE
-    ? "Оба фрукта в корзине. Проверь заказ."
-    : "Нажми на фрукт, чтобы положить его в корзину.");
+  setShopFeedback(shop.picked.size ? "Добавь ещё фруктов или проверь заказ." : "Выбери фрукты на прилавке.");
 }
 
 byId("shop-listen").addEventListener("click", async () => {
@@ -466,24 +505,27 @@ byId("shop-listen").addEventListener("click", async () => {
   const button = byId("shop-listen");
   const status = byId("shop-feedback");
   button.disabled = true;
-  const ready = await playRecording(`audio/fable/orders/${attempt.order.join("-")}.wav`, status);
+  const ready = await playRecording(`audio/fable/orders/${shopRecordingName(attempt.order)}`, status);
   if (mode !== "shop" || shop !== attempt) return;
   button.disabled = false;
   if (!ready) return;
   if (!attempt.heard) {
     attempt.heard = true;
     renderBasket();
-    setShopFeedback("Нажми на два фрукта, которые попросил покупатель.");
+    setShopFeedback("Нажимай на фрукт, чтобы добавить по одному. Кнопка «−» убирает один.");
   }
   button.textContent = "♫ Послушать ещё раз";
 });
 byId("shop-check").addEventListener("click", () => {
-  if (!shop.heard || shop.complete || shop.picked.size !== SHOP_BASKET_SIZE) return;
-  const correct = shop.order.filter((word) => shop.picked.has(word)).length;
-  if (correct !== SHOP_BASKET_SIZE) {
-    setShopFeedback(correct === 1
-      ? "Один фрукт подходит. Послушай заказ ещё раз и проверь второй."
-      : "Эти фрукты не из заказа. Послушай ещё раз и попробуй заменить их.", "retry");
+  if (!shop.heard || shop.complete || shop.picked.size === 0) return;
+  const rightKinds = shop.picked.size === shop.order.length &&
+    shop.order.every(([word]) => shop.picked.has(word));
+  if (!rightKinds) {
+    setShopFeedback("Послушай ещё раз и проверь, какие фрукты попросил покупатель.", "retry");
+    return;
+  }
+  if (!shop.order.every(([word, quantity]) => shop.picked.get(word) === quantity)) {
+    setShopFeedback("Фрукты правильные. Послушай ещё раз и проверь количество.", "retry");
     return;
   }
   shop.complete = true;

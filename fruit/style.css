@@ -81,11 +81,17 @@ progress::-moz-progress-bar { background: #ffce86; }
 .shop-board h3 { margin: 0 0 8px; font-size: .99rem; }
 .shop-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .shop-cards .card:disabled, .basket .card:disabled { cursor: default; }
+.shop-cards .in-basket { border-color: #b289db; }
+.shop-card-count { position: absolute; top: 5px; right: 5px; border-radius: 20px; padding: 3px 7px; color: white; background: #593490; font-size: .73rem; font-weight: 800; }
 .basket { min-width: 0; background: #f7effa; border: 1px solid #e8d9ef; border-radius: 16px; padding: 10px; }
 .basket h3 { display: flex; justify-content: space-between; gap: 4px; }
-.basket h3 span { color: var(--muted); font-weight: 600; white-space: nowrap; }
-.basket-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.basket-slot { min-height: clamp(61px, 10vw, 118px); border: 2px dashed #d9c4e7; border-radius: 14px; background: #fff9; }
+.basket h3 span { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.basket-cards { grid-template-columns: minmax(0, 1fr); }
+.basket-empty { margin: 0; display: grid; place-items: center; min-height: 64px; border: 2px dashed #d9c4e7; border-radius: 12px; color: var(--muted); font-size: .84rem; }
+.basket-item { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+.basket-item .art { width: 52px; height: 52px; border-radius: 8px; }
+.basket-quantity { font-weight: 800; color: var(--purple); font-variant-numeric: tabular-nums; }
+.basket-remove { min-width: 44px; padding: 3px; font-size: 1.15rem; }
 .basket-complete { background: #edf9f1; border-color: #9dc9ac; }
 .shop-actions { margin-top: 12px; }
 .shop-model { margin-top: 12px; padding: 12px; border-radius: 12px; color: #361c61; background: #f1e9ff; font-weight: 700; }
@@ -137,7 +143,11 @@ dialog::backdrop { background: #22153db0; }
   .side-heading h2 span { display: none; }
   .sound { padding-inline: 4px; font-size: .7rem; }
   .shop-board { grid-template-columns: 1fr; gap: 9px; }
-  .basket { max-width: 260px; }
+  .basket-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .basket-empty { grid-column: 1 / -1; }
+  .basket-item { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px; padding: 3px 4px; }
+  .basket-item .art { width: 36px; height: 36px; }
+  .basket-remove { min-width: 34px; }
   .edit-pair { grid-template-columns: 15px 40px minmax(0, 1fr) max-content; gap: 5px; }
   .preview { width: 40px; height: 40px; }
   .preview .art { width: 40px; height: 40px; }
