@@ -164,6 +164,7 @@ function openRound(index, message) {
 
 function showActivity(next, message) {
   stopPronunciation();
+  if (mode === "shop" && next !== "shop") clearShopVoice();
   mode = next;
   if (mode === "shop" && activeRound < 0) {
     activeRound = 0;
@@ -398,15 +399,20 @@ byId("listen-restart").addEventListener("click", () => {
 
 function newOrder() {
   stopPronunciation();
+  clearShopVoice();
   const orders = SHOP_ORDERS[activeRound];
   const choices = orders.filter((order) => order !== shop?.order);
   const order = shop?.round === activeRound ? shuffle(choices)[0] : orders[0];
-  shop = { round: activeRound, order, picked: new Map(), heard: false, complete: false, handedOver: false };
+  shop = { round: activeRound, order, picked: new Map(), heard: false, complete: false, answered: false };
   byId("shop-listen").disabled = false;
   byId("shop-listen").textContent = "♫ Послушать заказ";
   byId("shop-check").hidden = false;
-  byId("shop-handover").hidden = true;
-  byId("shop-handover").disabled = false;
+  byId("shop-dialogue").hidden = true;
+  byId("shop-record").hidden = false;
+  byId("shop-skip-recording").hidden = false;
+  byId("shop-replay-welcome").hidden = true;
+  setShopCaptureControls(false);
+  byId("shop-voice-status").textContent = "";
   byId("shop-pictures").replaceChildren(...shuffle(deck.pairs.map((_, index) => index)).map((id, position) => {
     const word = deck.pairs[id].word;
     const card = makePictureCard(id, position);
@@ -500,7 +506,7 @@ function changeShopQuantity(word, change) {
     shop.picked.set(word, quantity);
   }
   renderBasket();
-  setShopFeedback(shop.picked.size ? "Добавь ещё фруктов или проверь заказ." : "Выбери фрукты на прилавке.");
+  setShopFeedback(shop.picked.size ? "Когда заказ собран, нажми «Here you are!»." : "Выбери фрукты на прилавке.");
 }
 
 byId("shop-listen").addEventListener("click", async () => {
@@ -537,25 +543,138 @@ byId("shop-check").addEventListener("click", () => {
   byId("shop-listen").disabled = true;
   byId("shop-check").hidden = true;
   byId("shop-reveal").hidden = false;
-  const handover = byId("shop-handover");
-  handover.hidden = false;
-  setShopFeedback("Заказ собран! Скажи «Here you are!» и передай заказ.", "success");
-  handover.focus({ preventScroll: true });
+  byId("shop-dialogue").hidden = false;
+  const status = byId("shop-voice-status");
+  status.textContent = "Запись можно прослушать в этой вкладке до следующего заказа.";
+  setShopFeedback("Заказ собран! Теперь скажи «Thank you!».", "success");
+  playRecording("audio/fable/here-you-are.wav", status);
+  byId("shop-record").focus({ preventScroll: true });
 });
-byId("shop-handover").addEventListener("click", async () => {
+
+function setShopCaptureControls(recording, waiting = false) {
+  byId("shop-record").disabled = recording || waiting;
+  byId("shop-record-stop").hidden = !recording;
+  byId("shop-record-stop").disabled = false;
+  byId("shop-skip-recording").disabled = recording || waiting;
+}
+
+function stopShopCapture(capture) {
+  clearTimeout(capture.timer);
+  if (capture.recorder.state !== "inactive") capture.recorder.stop();
+  capture.stream.getTracks().forEach((track) => track.stop());
+}
+
+function cancelShopCapture() {
+  if (!shop) return;
+  shop.voiceRequest = null;
+  const capture = shop.capture;
+  shop.capture = null;
+  if (capture) stopShopCapture(capture);
+}
+
+function clearShopVoice() {
+  cancelShopCapture();
+  if (!shop?.voiceUrl) return;
+  const player = byId("shop-voice-player");
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+  player.hidden = true;
+  URL.revokeObjectURL(shop.voiceUrl);
+  shop.voiceUrl = null;
+}
+
+function playShopWelcome() {
+  const status = byId("shop-voice-status");
+  status.textContent = "Продавец: You’re welcome!";
+  playRecording("audio/fable/youre-welcome.wav", status);
+}
+
+function finishShopDialogue() {
+  shop.answered = true;
+  byId("shop-record").hidden = true;
+  byId("shop-record-stop").hidden = true;
+  byId("shop-skip-recording").hidden = true;
+  byId("shop-replay-welcome").hidden = false;
+  playShopWelcome();
+  (shop.voiceUrl ? byId("shop-voice-player") : byId("shop-next")).focus({ preventScroll: true });
+}
+
+function finishShopRecording(attempt, capture) {
+  stopShopCapture(capture);
+  if (mode !== "shop" || shop !== attempt || shop.capture !== capture) return;
+  shop.capture = null;
+  setShopCaptureControls(false);
+  if (capture.parts.length === 0) {
+    byId("shop-voice-status").textContent = "Запись не получилась. Попробуй ещё раз или скажи без записи.";
+    return;
+  }
+  const clip = new Blob(capture.parts, { type: capture.recorder.mimeType || capture.parts[0].type });
+  shop.voiceUrl = URL.createObjectURL(clip);
+  const player = byId("shop-voice-player");
+  player.src = shop.voiceUrl;
+  player.hidden = false;
+  finishShopDialogue();
+}
+
+byId("shop-record").addEventListener("click", async () => {
   const attempt = shop;
-  const button = byId("shop-handover");
-  if (!attempt?.complete || attempt.handedOver || button.disabled) return;
-  button.disabled = true;
-  const ready = await playRecording("audio/fable/thank-you.wav", byId("shop-feedback"));
-  if (mode !== "shop" || shop !== attempt) return;
-  button.disabled = false;
-  if (!ready) return;
-  attempt.handedOver = true;
-  button.hidden = true;
-  setShopFeedback("Покупатель: Thank you!", "success");
-  byId("shop-next").focus({ preventScroll: true });
+  if (mode !== "shop" || !attempt?.complete || attempt.answered || attempt.capture || attempt.voiceRequest) return;
+  const status = byId("shop-voice-status");
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") {
+    status.textContent = "В этом браузере запись недоступна. Можно сказать «Thank you!» без записи.";
+    return;
+  }
+  const request = {};
+  attempt.voiceRequest = request;
+  setShopCaptureControls(false, true);
+  stopPronunciation();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (mode !== "shop" || shop !== attempt || attempt.voiceRequest !== request) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    const recorder = new MediaRecorder(stream);
+    const capture = { stream, recorder, parts: [] };
+    recorder.addEventListener("dataavailable", (event) => {
+      if (event.data.size) capture.parts.push(event.data);
+    });
+    recorder.addEventListener("stop", () => finishShopRecording(attempt, capture), { once: true });
+    recorder.addEventListener("error", () => {
+      if (shop !== attempt || attempt.capture !== capture) return;
+      cancelShopCapture();
+      setShopCaptureControls(false);
+      status.textContent = "Запись не получилась. Попробуй ещё раз или скажи без записи.";
+    }, { once: true });
+    recorder.start();
+    attempt.voiceRequest = null;
+    attempt.capture = capture;
+    capture.timer = setTimeout(() => stopShopCapture(capture), 8000);
+    setShopCaptureControls(true);
+    status.textContent = "Запись идёт. Скажи «Thank you!» и нажми «Закончить запись».";
+    byId("shop-record-stop").focus({ preventScroll: true });
+  } catch {
+    stream?.getTracks().forEach((track) => track.stop());
+    if (mode !== "shop" || shop !== attempt || attempt.voiceRequest !== request) return;
+    attempt.voiceRequest = null;
+    setShopCaptureControls(false);
+    status.textContent = "Микрофон недоступен. Разреши запись в браузере или скажи «Thank you!» без записи.";
+  }
 });
+byId("shop-record-stop").addEventListener("click", () => {
+  if (!shop?.capture) return;
+  byId("shop-record-stop").disabled = true;
+  stopShopCapture(shop.capture);
+});
+byId("shop-skip-recording").addEventListener("click", () => {
+  if (mode === "shop" && shop?.complete && !shop.answered && !shop.capture && !shop.voiceRequest) finishShopDialogue();
+});
+byId("shop-replay-welcome").addEventListener("click", playShopWelcome);
+byId("shop-voice-player").addEventListener("play", stopPronunciation);
+window.addEventListener("pagehide", clearShopVoice);
+
 byId("shop-next").addEventListener("click", () => {
   newOrder();
   byId("shop-listen").focus({ preventScroll: true });
@@ -731,6 +850,11 @@ importField.addEventListener("change", async () => {
 
 byId("open-editor").addEventListener("click", () => {
   stopPronunciation();
+  if (mode === "shop" && (shop.capture || shop.voiceRequest)) {
+    cancelShopCapture();
+    setShopCaptureControls(false);
+    byId("shop-voice-status").textContent = "Запись остановлена. Можно записать ответ снова.";
+  }
   showDraft(deck);
   editorMessage.textContent = "";
   editor.showModal();

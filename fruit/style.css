@@ -97,6 +97,12 @@ progress::-moz-progress-bar { background: #ffce86; }
 .shop-model { margin-top: 12px; padding: 12px; border-radius: 12px; color: #361c61; background: #f1e9ff; font-weight: 700; }
 .shop-model p { margin: 0 0 4px; }
 .shop-model p:last-child { margin-bottom: 0; }
+.shop-dialogue { margin-top: 12px; padding: 14px; border: 1px solid #e8d9ef; border-radius: 12px; color: #361c61; background: #f7effa; }
+.shop-dialogue p { margin: 0 0 8px; }
+.shop-dialogue p strong { margin-left: 5px; }
+.shop-dialogue audio { display: block; max-width: 100%; margin-top: 12px; }
+.shop-dialogue .voice-status { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
+.shop-dialogue .voice-status:empty { display: none; }
 #shop-feedback { margin: 0; color: var(--muted); font-size: .85rem; }
 #shop-feedback:not(:empty) { margin-top: 8px; }
 #shop-feedback.success { color: #246242; }

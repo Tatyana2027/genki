@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match Quest · Oxford Game Lab</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="game.js?v=7129a38" defer></script>
+  <link rel="stylesheet" href="style.css?v=fruit-dialogue">
+  <script src="game.js?v=fruit-dialogue" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -99,10 +99,21 @@
       </div>
       <p id="shop-feedback" role="status"></p>
       <div class="activity-actions shop-actions">
-        <button id="shop-check" class="button primary" type="button" disabled>Проверить корзину</button>
-        <button id="shop-handover" class="button primary" type="button" hidden>Передать заказ</button>
+        <button id="shop-check" class="button primary" type="button" lang="en-GB" disabled>Here you are!</button>
         <button id="shop-next" class="button secondary" type="button">Новый заказ</button>
         <button id="shop-reveal" class="button secondary" type="button" aria-controls="shop-model" aria-expanded="false" hidden>Показать фразу</button>
+      </div>
+      <div id="shop-dialogue" class="shop-dialogue" hidden>
+        <p>Продавец <strong lang="en-GB">Here you are!</strong></p>
+        <p>Твой ответ <strong lang="en-GB">Thank you!</strong></p>
+        <div class="activity-actions">
+          <button id="shop-record" class="button primary" type="button">Записать мой голос</button>
+          <button id="shop-record-stop" class="button primary" type="button" hidden>Закончить запись</button>
+          <button id="shop-skip-recording" class="button secondary" type="button">Сказать без записи</button>
+          <button id="shop-replay-welcome" class="button secondary" type="button" hidden lang="en-GB">♫ You’re welcome!</button>
+        </div>
+        <audio id="shop-voice-player" controls preload="none" aria-label="Прослушать мой ответ" hidden></audio>
+        <p class="voice-status" id="shop-voice-status" role="status"></p>
       </div>
       <div id="shop-model" class="shop-model" lang="en-GB" hidden></div>
     </section>
