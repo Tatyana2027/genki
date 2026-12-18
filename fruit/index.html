@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match Quest · Oxford Game Lab</title>
-  <link rel="stylesheet" href="style.css?v=fruit-dialogue">
-  <script src="game.js?v=fruit-thank-you" defer></script>
+  <link rel="stylesheet" href="style.css?v=fruit-one-turn">
+  <script src="game.js?v=fruit-one-turn" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -107,13 +107,16 @@
         <p>Продавец <strong lang="en-GB">Here you are!</strong></p>
         <p>Твой ответ <strong lang="en-GB">Thank you!</strong></p>
         <div class="activity-actions">
-          <button id="shop-record" class="button primary" type="button">Записать мой голос</button>
-          <button id="shop-enable-recognition" class="button secondary" type="button" hidden>Включить распознавание речи</button>
-          <button id="shop-skip-recording" class="button secondary" type="button">Сказать без записи</button>
+          <button id="shop-record" class="button primary" type="button">Ответь «Thank you!»</button>
+          <button id="shop-skip-recording" class="button secondary" type="button" hidden>Продолжить без микрофона</button>
           <button id="shop-replay-welcome" class="button secondary" type="button" hidden lang="en-GB">♫ You’re welcome!</button>
         </div>
         <audio id="shop-voice-player" controls preload="none" aria-label="Прослушать мой ответ" hidden></audio>
         <p class="voice-status" id="shop-voice-status" role="status"></p>
+        <details id="shop-recognition-settings" hidden>
+          <summary>Распознавание фразы</summary>
+          <button id="shop-enable-recognition" class="button secondary" type="button">Включить распознавание речи</button>
+        </details>
       </div>
       <div id="shop-model" class="shop-model" lang="en-GB" hidden></div>
     </section>

@@ -103,6 +103,9 @@ progress::-moz-progress-bar { background: #ffce86; }
 .shop-dialogue audio { display: block; max-width: 100%; margin-top: 12px; }
 .shop-dialogue .voice-status { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
 .shop-dialogue .voice-status:empty { display: none; }
+.shop-dialogue details { margin-top: 8px; color: var(--muted); font-size: .86rem; }
+.shop-dialogue summary { cursor: pointer; }
+.shop-dialogue details button { margin-top: 6px; }
 #shop-feedback { margin: 0; color: var(--muted); font-size: .85rem; }
 #shop-feedback:not(:empty) { margin-top: 8px; }
 #shop-feedback.success { color: #246242; }

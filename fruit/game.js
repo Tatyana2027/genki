@@ -413,10 +413,9 @@ function newOrder() {
   byId("shop-check").hidden = false;
   byId("shop-dialogue").hidden = true;
   byId("shop-record").hidden = false;
-  byId("shop-record").textContent = "Записать мой голос";
-  byId("shop-enable-recognition").hidden = true;
-  byId("shop-skip-recording").hidden = false;
-  byId("shop-skip-recording").textContent = "Сказать без записи";
+  byId("shop-recognition-settings").hidden = true;
+  byId("shop-recognition-settings").open = false;
+  byId("shop-skip-recording").hidden = true;
   byId("shop-replay-welcome").hidden = true;
   setShopCaptureControls(false);
   byId("shop-voice-status").textContent = "";
@@ -581,10 +580,9 @@ async function prepareShopRecognition(attempt) {
   if (ready) {
     shopLanguage = ready;
     attempt.recognitionOptions = ready.options;
-    byId("shop-record").textContent = "Сказать Thank you!";
   }
   attempt.recognitionSetup = ready ? null : setup?.options;
-  byId("shop-enable-recognition").hidden = !attempt.recognitionSetup;
+  byId("shop-recognition-settings").hidden = !attempt.recognitionSetup;
 }
 
 byId("shop-enable-recognition").addEventListener("click", async () => {
@@ -607,21 +605,28 @@ byId("shop-enable-recognition").addEventListener("click", async () => {
   if (mode !== "shop" || shop !== attempt) return;
   setShopCaptureControls(false);
   status.textContent = installed
-    ? "Распознавание готово. Нажми «Сказать Thank you!»."
-    : "Английский загрузить не удалось. Можно записать голос или сказать фразу без записи.";
+    ? "Распознавание готово. Нажми «Ответь “Thank you!”»."
+    : "Английский загрузить не удалось. Игра ответит после паузы.";
 });
+
+function closeShopVoiceContext(context) {
+  if (context && context.state !== "closed") context.close().catch(() => {});
+}
 
 function stopShopCapture(capture) {
   if (capture.stopped) return;
   capture.stopped = true;
   clearTimeout(capture.timer);
+  clearInterval(capture.pauseTimer);
   capture.recognition?.abort();
   if (capture.recorder.state !== "inactive") capture.recorder.stop();
   capture.stream.getTracks().forEach((track) => track.stop());
+  closeShopVoiceContext(capture.context);
 }
 
 function cancelShopCapture() {
   if (!shop) return;
+  closeShopVoiceContext(shop.voiceRequest?.context);
   shop.voiceRequest = null;
   const capture = shop.capture;
   shop.capture = null;
@@ -638,7 +643,6 @@ function clearShopVoice() {
   player.hidden = true;
   URL.revokeObjectURL(shop.voiceUrl);
   shop.voiceUrl = null;
-  byId("shop-skip-recording").textContent = "Сказать без записи";
 }
 
 function playShopWelcome() {
@@ -650,7 +654,7 @@ function playShopWelcome() {
 function finishShopDialogue() {
   shop.answered = true;
   byId("shop-record").hidden = true;
-  byId("shop-enable-recognition").hidden = true;
+  byId("shop-recognition-settings").hidden = true;
   byId("shop-skip-recording").hidden = true;
   byId("shop-replay-welcome").hidden = false;
   playShopWelcome();
@@ -668,22 +672,60 @@ function finishShopRecording(attempt, capture) {
     const player = byId("shop-voice-player");
     player.src = shop.voiceUrl;
     player.hidden = false;
-    byId("shop-skip-recording").textContent = "Я сказал(а) Thank you!";
   }
-  if (capture.recognized) {
+  if (capture.shouldReply) {
     finishShopDialogue();
   } else {
-    byId("shop-voice-status").textContent = capture.message || (capture.recognition
-      ? "Не расслышал «Thank you!». Попробуй ещё раз или продолжи вручную."
-      : "Запись завершена. Нажми «Я сказал(а) Thank you!», чтобы услышать ответ.");
-    if (!shop.voiceUrl && !capture.message) {
-      byId("shop-voice-status").textContent = "Запись не получилась. Попробуй ещё раз или скажи без записи.";
-    }
+    byId("shop-voice-status").textContent = capture.message || "Не расслышал «Thank you!». Попробуй ещё раз.";
   }
 }
 
+function watchShopPause(capture) {
+  const { context, stream } = capture;
+  let analyser;
+  try {
+    analyser = context?.createAnalyser();
+    if (analyser) {
+      analyser.fftSize = 1024;
+      context.createMediaStreamSource(stream).connect(analyser);
+    }
+  } catch {
+    analyser = null;
+  }
+  if (!analyser) {
+    capture.message = "Браузер не смог услышать паузу. Можно продолжить без микрофона.";
+    byId("shop-skip-recording").hidden = false;
+    return;
+  }
+  const samples = new Float32Array(analyser.fftSize);
+  let noise = 0.004;
+  let voicedFrames = 0;
+  let lastVoice = 0;
+  capture.pauseTimer = setInterval(() => {
+    if (context.state !== "running") return;
+    analyser.getFloatTimeDomainData(samples);
+    const rms = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+    const now = performance.now();
+    if (rms > Math.max(0.012, noise * 2.8)) {
+      voicedFrames++;
+      lastVoice = now;
+      return;
+    }
+    noise = noise * 0.95 + rms * 0.05;
+    if (voicedFrames >= 3 && now - lastVoice >= 480) {
+      capture.shouldReply = true;
+      stopShopCapture(capture);
+    } else if (now - lastVoice >= 220 && voicedFrames < 3) {
+      voicedFrames = 0;
+    }
+  }, 40);
+}
+
 function startShopRecognition(attempt, capture) {
-  if (!attempt.recognitionOptions) return;
+  if (!attempt.recognitionOptions) {
+    watchShopPause(capture);
+    return;
+  }
   const recognizer = new LocalRecognition();
   recognizer.processLocally = true;
   recognizer.lang = attempt.recognitionOptions.langs[0];
@@ -699,7 +741,7 @@ function startShopRecognition(attempt, capture) {
     const text = Array.from(event.results, (result) => result[0]?.transcript || "")
       .join(" ").replace(/[^a-z]+/gi, " ");
     if (/\bthank\s*you\b/i.test(text)) {
-      capture.recognized = true;
+      capture.shouldReply = true;
       stopShopCapture(capture);
     }
   });
@@ -707,7 +749,7 @@ function startShopRecognition(attempt, capture) {
   recognizer.addEventListener("error", ({ error }) => {
     if (capture.stopped) return;
     if (error !== "no-speech") {
-      capture.message = "Распознавание не запустилось. Можно повторить или продолжить вручную.";
+      capture.message = "Распознавание прервалось. Нажми «Ответь “Thank you!”» ещё раз.";
     }
     stopShopCapture(capture);
   }, { once: true });
@@ -715,7 +757,7 @@ function startShopRecognition(attempt, capture) {
     recognizer.start(capture.stream.getAudioTracks()[0]);
     capture.recognition = recognizer;
   } catch {
-    capture.message = "Распознавание не запустилось. Ответ можно записать и продолжить вручную.";
+    watchShopPause(capture);
   }
 }
 
@@ -724,23 +766,36 @@ byId("shop-record").addEventListener("click", async () => {
   if (mode !== "shop" || !attempt?.complete || attempt.answered || attempt.capture || attempt.voiceRequest) return;
   const status = byId("shop-voice-status");
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") {
-    status.textContent = "В этом браузере запись недоступна. Можно сказать «Thank you!» без записи.";
+    status.textContent = "Микрофон недоступен. Можно продолжить без записи.";
+    byId("shop-skip-recording").hidden = false;
     return;
   }
   clearShopVoice();
+  byId("shop-skip-recording").hidden = true;
   const request = {};
   attempt.voiceRequest = request;
   setShopCaptureControls(true);
   stopPronunciation();
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (AudioContext) {
+    try {
+      request.context = new AudioContext();
+      request.context.resume().catch(() => {});
+    } catch {
+      closeShopVoiceContext(request.context);
+      request.context = null;
+    }
+  }
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     if (mode !== "shop" || shop !== attempt || attempt.voiceRequest !== request) {
       stream.getTracks().forEach((track) => track.stop());
+      closeShopVoiceContext(request.context);
       return;
     }
     const recorder = new MediaRecorder(stream);
-    const capture = { stream, recorder, parts: [] };
+    const capture = { stream, recorder, context: request.context, parts: [] };
     recorder.addEventListener("dataavailable", (event) => {
       if (event.data.size) capture.parts.push(event.data);
     });
@@ -755,16 +810,18 @@ byId("shop-record").addEventListener("click", async () => {
     attempt.voiceRequest = null;
     attempt.capture = capture;
     startShopRecognition(attempt, capture);
-    capture.timer = setTimeout(() => stopShopCapture(capture), capture.recognition ? 8000 : 5000);
+    capture.timer = setTimeout(() => stopShopCapture(capture), 8000);
     status.textContent = capture.recognition
       ? "Готовлю микрофон…"
-      : "Скажи «Thank you!». Запись остановится сама.";
+      : "Слушаю. Скажи «Thank you!» и сделай короткую паузу.";
   } catch {
     stream?.getTracks().forEach((track) => track.stop());
+    closeShopVoiceContext(request.context);
     if (mode !== "shop" || shop !== attempt || attempt.voiceRequest !== request) return;
     attempt.voiceRequest = null;
     setShopCaptureControls(false);
-    status.textContent = "Микрофон недоступен. Разреши запись в браузере или скажи «Thank you!» без записи.";
+    byId("shop-skip-recording").hidden = false;
+    status.textContent = "Микрофон недоступен. Разреши доступ или продолжи без записи.";
   }
 });
 byId("shop-skip-recording").addEventListener("click", () => {
