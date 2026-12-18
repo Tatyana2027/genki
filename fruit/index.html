@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match Quest · Oxford Game Lab</title>
   <link rel="stylesheet" href="style.css?v=fruit-basket-retry">
-  <script src="game.js?v=fruit-basket-retry" defer></script>
+  <script src="game.js?v=fruit-seller-dialogue" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -105,12 +105,11 @@
         <button id="shop-reveal" class="button secondary" type="button" aria-controls="shop-model" aria-expanded="false" hidden>Показать фразу</button>
       </div>
       <div id="shop-dialogue" class="shop-dialogue" hidden>
-        <p>Продавец <strong lang="en-GB">Here you are!</strong></p>
-        <p>Твой ответ <strong lang="en-GB">Thank you!</strong></p>
+        <p>Покупатель <strong lang="en-GB">Thank you!</strong></p>
+        <p>Твой ответ <strong lang="en-GB">You’re welcome!</strong></p>
         <div class="activity-actions">
-          <button id="shop-record" class="button primary" type="button">Ответь «Thank you!»</button>
+          <button id="shop-record" class="button primary" type="button">Ответь «You’re welcome!»</button>
           <button id="shop-skip-recording" class="button secondary" type="button" hidden>Продолжить без микрофона</button>
-          <button id="shop-replay-welcome" class="button secondary" type="button" hidden lang="en-GB">♫ You’re welcome!</button>
         </div>
         <audio id="shop-voice-player" controls preload="none" aria-label="Прослушать мой ответ" hidden></audio>
         <p class="voice-status" id="shop-voice-status" role="status"></p>

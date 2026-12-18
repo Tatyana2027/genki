@@ -418,7 +418,6 @@ function newOrder() {
   byId("shop-recognition-settings").hidden = true;
   byId("shop-recognition-settings").open = false;
   byId("shop-skip-recording").hidden = true;
-  byId("shop-replay-welcome").hidden = true;
   setShopCaptureControls(false);
   byId("shop-voice-status").textContent = "";
   byId("shop-pictures").replaceChildren(...shuffle(deck.pairs.map((_, index) => index)).map((id, position) => {
@@ -436,6 +435,7 @@ function newOrder() {
     shopRequest(order),
     "Here you are!",
     "Thank you!",
+    "You’re welcome!",
   ].map((line) => {
     const paragraph = document.createElement("p");
     paragraph.textContent = line;
@@ -519,7 +519,7 @@ function changeShopQuantity(word, change) {
     shop.picked.set(word, quantity);
   }
   renderBasket();
-  setShopFeedback(shop.picked.size ? "Когда заказ собран, нажми «Here you are!»." : "Выбери фрукты на прилавке.");
+  setShopFeedback(shop.picked.size ? "Когда заказ собран, скажи «Here you are!» и нажми кнопку." : "Выбери фрукты на прилавке.");
 }
 
 function emptyShopBasket(message, style = "") {
@@ -571,12 +571,25 @@ byId("shop-check").addEventListener("click", () => {
   byId("shop-check").hidden = true;
   byId("shop-reveal").hidden = false;
   byId("shop-dialogue").hidden = false;
+  const attempt = shop;
   const status = byId("shop-voice-status");
-  status.textContent = "Запись можно прослушать в этой вкладке до следующего заказа.";
-  setShopFeedback("Заказ собран! Теперь скажи «Thank you!».", "success");
-  playRecording("audio/fable/here-you-are.wav", status);
-  prepareShopRecognition(shop);
-  byId("shop-record").focus({ preventScroll: true });
+  status.textContent = "";
+  setShopFeedback("Заказ собран! Дождись ответа покупателя.", "success");
+  setShopCaptureControls(true);
+  const playback = playRecording("audio/fable/thank-you.wav", status);
+  const buyer = activeAudio;
+  const allowReply = () => {
+    if (mode !== "shop" || shop !== attempt) return;
+    setShopCaptureControls(false);
+    setShopFeedback("Твоя очередь. Ответь покупателю «You’re welcome!».", "success");
+    byId("shop-record").focus({ preventScroll: true });
+  };
+  buyer.addEventListener("ended", allowReply, { once: true });
+  buyer.addEventListener("error", allowReply, { once: true });
+  playback.then((playing) => {
+    if (!playing) allowReply();
+  });
+  prepareShopRecognition(attempt);
 });
 
 function setShopCaptureControls(busy) {
@@ -626,7 +639,7 @@ byId("shop-enable-recognition").addEventListener("click", async () => {
   if (mode !== "shop" || shop !== attempt) return;
   setShopCaptureControls(false);
   status.textContent = installed
-    ? "Распознавание готово. Нажми «Ответь “Thank you!”»."
+    ? "Распознавание готово. Нажми «Ответь “You’re welcome!”»."
     : "Английский загрузить не удалось. Игра ответит после паузы.";
 });
 
@@ -666,19 +679,13 @@ function clearShopVoice() {
   shop.voiceUrl = null;
 }
 
-function playShopWelcome() {
-  const status = byId("shop-voice-status");
-  status.textContent = "Продавец: You’re welcome!";
-  playRecording("audio/fable/youre-welcome.wav", status);
-}
-
 function finishShopDialogue() {
   shop.answered = true;
   byId("shop-record").hidden = true;
   byId("shop-recognition-settings").hidden = true;
   byId("shop-skip-recording").hidden = true;
-  byId("shop-replay-welcome").hidden = false;
-  playShopWelcome();
+  setShopFeedback("Диалог завершён!", "success");
+  byId("shop-voice-status").textContent = shop.voiceUrl ? "Можешь прослушать свою реплику." : "";
   (shop.voiceUrl ? byId("shop-voice-player") : byId("shop-next")).focus({ preventScroll: true });
 }
 
@@ -697,7 +704,7 @@ function finishShopRecording(attempt, capture) {
   if (capture.shouldReply) {
     finishShopDialogue();
   } else {
-    byId("shop-voice-status").textContent = capture.message || "Не расслышал «Thank you!». Попробуй ещё раз.";
+    byId("shop-voice-status").textContent = capture.message || "Не расслышал «You’re welcome!». Попробуй ещё раз.";
   }
 }
 
@@ -754,14 +761,14 @@ function startShopRecognition(attempt, capture) {
   recognizer.interimResults = true;
   recognizer.addEventListener("start", () => {
     if (shop === attempt && attempt.capture === capture && !capture.stopped) {
-      byId("shop-voice-status").textContent = "Слушаю. Скажи «Thank you!».";
+      byId("shop-voice-status").textContent = "Слушаю. Скажи «You’re welcome!».";
     }
   }, { once: true });
   recognizer.addEventListener("result", (event) => {
     if (shop !== attempt || attempt.capture !== capture || capture.stopped) return;
     const text = Array.from(event.results, (result) => result[0]?.transcript || "")
-      .join(" ").replace(/[^a-z]+/gi, " ");
-    if (/\bthank\s*you\b/i.test(text)) {
+      .join(" ").replace(/['’]/g, "").replace(/[^a-z]+/gi, " ");
+    if (/\b(?:youre|you are|your) welcome\b/i.test(text)) {
       capture.shouldReply = true;
       stopShopCapture(capture);
     }
@@ -770,7 +777,7 @@ function startShopRecognition(attempt, capture) {
   recognizer.addEventListener("error", ({ error }) => {
     if (capture.stopped) return;
     if (error !== "no-speech") {
-      capture.message = "Распознавание прервалось. Нажми «Ответь “Thank you!”» ещё раз.";
+      capture.message = "Распознавание прервалось. Нажми «Ответь “You’re welcome!”» ещё раз.";
     }
     stopShopCapture(capture);
   }, { once: true });
@@ -834,7 +841,7 @@ byId("shop-record").addEventListener("click", async () => {
     capture.timer = setTimeout(() => stopShopCapture(capture), 8000);
     status.textContent = capture.recognition
       ? "Готовлю микрофон…"
-      : "Слушаю. Скажи «Thank you!» и сделай короткую паузу.";
+      : "Слушаю. Скажи «You’re welcome!» и сделай короткую паузу.";
   } catch {
     stream?.getTracks().forEach((track) => track.stop());
     closeShopVoiceContext(request.context);
@@ -848,7 +855,6 @@ byId("shop-record").addEventListener("click", async () => {
 byId("shop-skip-recording").addEventListener("click", () => {
   if (mode === "shop" && shop?.complete && !shop.answered && !shop.capture && !shop.voiceRequest) finishShopDialogue();
 });
-byId("shop-replay-welcome").addEventListener("click", playShopWelcome);
 byId("shop-voice-player").addEventListener("play", stopPronunciation);
 window.addEventListener("pagehide", clearShopVoice);
 
