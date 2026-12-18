@@ -71,6 +71,19 @@
     .trophy { font-size: 3.5rem; }
     .result-number { color: var(--purple); font-weight: 900; font-size: clamp(2.4rem, 10vw, 4rem); line-height: 1; margin: .22em 0; }
     #first-try { margin: 0 0 18px; }
+    .submission { max-width: 360px; margin: 0 auto 16px; }
+    .submission label { display: block; font-weight: 780; margin-bottom: 6px; }
+    .submission input {
+      display: block; width: 100%; min-height: 48px; margin-bottom: 10px;
+      border: 2px solid #b9a8db; border-radius: 12px; padding: 8px 12px;
+      font: inherit; color: var(--ink); text-align: center;
+    }
+    .submission input:focus-visible { outline: 3px solid #aa5700; outline-offset: 3px; }
+    .submission button { width: 100%; }
+    button:disabled { cursor: default; opacity: .63; }
+    #submission-status { margin: 8px 0 0; font-weight: 750; }
+    #submission-status:empty { display: none; }
+    .again { background: #eee8ff; }
     @media (max-width: 430px) {
       header { padding-block: 13px; }
       .hero { border-radius: 21px; }
@@ -140,7 +153,14 @@
       <h2 id="result-title" tabindex="-1">Все задания пройдены!</h2>
       <p class="result-number" id="result-number"></p>
       <p id="first-try"></p>
-      <button class="primary" id="again" type="button" lang="en">↻ Play again</button>
+      <form class="submission" id="submission">
+        <label for="student-code">Код, если его дал учитель</label>
+        <input id="student-code" type="text" inputmode="numeric" pattern="[0-9]{3,8}"
+          maxlength="8" autocomplete="off" placeholder="Например, 304" title="От 3 до 8 цифр">
+        <button class="primary" id="send-result" type="submit">Отправить на проверку</button>
+        <p id="submission-status" role="status" aria-atomic="true"></p>
+      </form>
+      <button class="again" id="again" type="button" lang="en">↻ Play again</button>
     </section>
   </main>
   <script>
@@ -169,6 +189,11 @@
     const result = byId('result');
     const feedback = byId('feedback');
     const next = byId('next');
+    const submission = byId('submission');
+    const studentCode = byId('student-code');
+    const sendResult = byId('send-result');
+    const submissionStatus = byId('submission-status');
+    const again = byId('again');
     let index = 0;
     let correct = 0;
     let firstTry = 0;
@@ -203,6 +228,10 @@
       index = 0;
       correct = 0;
       firstTry = 0;
+      submission.reset();
+      studentCode.disabled = false;
+      sendResult.disabled = false;
+      submissionStatus.textContent = '';
       intro.hidden = true;
       result.hidden = true;
       quiz.hidden = false;
@@ -245,7 +274,7 @@
       button.addEventListener('click', () => checkAnswer(button));
     }
     byId('start').addEventListener('click', start);
-    byId('again').addEventListener('click', start);
+    again.addEventListener('click', start);
     next.addEventListener('click', () => {
       if (!answered) return;
       index += 1;
@@ -258,6 +287,37 @@
       byId('first-try').textContent = `С первой попытки: ${firstTry} из ${questions.length}`;
       result.hidden = false;
       byId('result-title').focus();
+    });
+
+    submission.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (result.hidden || sendResult.disabled) return;
+
+      const url = new URL('https://functions.yandexcloud.net/d4e6a8hb8dpme19oj6i2');
+      url.search = new URLSearchParams({
+        a: 'home-done',
+        l: `gmf3-Unit 3 Health · MUST / MUSTN’T · с 1-й попытки ${firstTry}/${questions.length}`,
+        n: studentCode.value ? `код ${studentCode.value}` : 'без кода'
+      });
+
+      sendResult.disabled = true;
+      studentCode.disabled = true;
+      again.disabled = true;
+      submissionStatus.textContent = 'Отправляем результат…';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok || !(await response.json()).ok) throw new Error('Result submission failed');
+        submissionStatus.textContent = 'Результат принят. Спасибо!';
+      } catch {
+        submissionStatus.textContent = 'Не удалось подтвердить отправку. Можно попробовать ещё раз.';
+        sendResult.disabled = false;
+        studentCode.disabled = false;
+      } finally {
+        clearTimeout(timeout);
+        again.disabled = false;
+      }
     });
   </script>
 </body>
