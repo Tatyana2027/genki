@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2ff">
+  <title>Give Me Five 3 · Unit 3 Health · Oxford Game Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Nunito", ui-rounded, "Avenir Next", system-ui, sans-serif;
+      color: #221548;
+      background: #f6f2ff;
+      --ink: #221548;
+      --purple: #5228c6;
+      --mint: #c8f7e4;
+      --peach: #ffe4d1;
+      --line: #ded3f9;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 92% 10%, #e4d7ff, transparent 47%); }
+    [hidden] { display: none !important; }
+    .shell { width: min(100% - 32px, 760px); margin-inline: auto; }
+    header { display: flex; align-items: center; gap: .65rem; padding-block: 20px; font-size: .79rem; font-weight: 850; letter-spacing: .1em; }
+    .mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--ink); color: white; font-size: 1.1rem; letter-spacing: 0; }
+    main { padding-bottom: 36px; }
+    .hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #43209e; color: white; padding: clamp(20px, 5vw, 36px); border-radius: 28px; }
+    .hero p, .hero h1 { margin: 0; }
+    .course { color: #e6d9ff; font-weight: 780; }
+    h1 { font-size: clamp(1.65rem, 5vw, 3rem); line-height: 1.08; letter-spacing: -.035em; padding-block: .22em; }
+    .topic { font-size: clamp(.94rem, 3.5vw, 1.32rem); font-weight: 860; color: #d3ffd9; }
+    .hero-art { display: grid; flex: none; place-items: center; border-radius: 24px; width: clamp(56px, 14vw, 108px); aspect-ratio: 1; background: #e4fb9d; box-shadow: 5px 5px 0 #2f1673; font-size: clamp(1.65rem, 6vw, 3.6rem); transform: rotate(7deg); }
+    .panel { margin-top: 16px; background: white; border: 1px solid var(--line); border-radius: 24px; padding: clamp(17px, 4vw, 32px); box-shadow: 0 6px 0 #e7dcff; }
+    h2 { margin: 0 0 .45rem; line-height: 1.2; font-size: clamp(1.27rem, 4vw, 1.7rem); }
+    p { line-height: 1.5; }
+    .rule-note { margin: 0 0 14px; }
+    .examples, .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .example { padding: 13px; border-radius: 14px; }
+    .example p { margin: .25rem 0 0; }
+    .positive { background: var(--mint); }
+    .negative { background: var(--peach); }
+    .intro-action { margin-top: 17px; }
+    button { font: inherit; font-weight: 850; min-height: 49px; border-radius: 13px; border: 2px solid transparent; padding: .6rem .9rem; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+    button:focus-visible, [tabindex="-1"]:focus-visible { outline: 3px solid #aa5700; outline-offset: 3px; }
+    .primary { color: white; background: var(--purple); }
+    .primary:hover { background: #3e189f; }
+    .progress-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-weight: 800; font-size: .96rem; }
+    progress { width: 100%; height: 12px; display: block; margin-top: 8px; appearance: none; border: 0; border-radius: 12px; overflow: hidden; background: #eee8ff; color: #6034d8; }
+    progress::-webkit-progress-bar { background: #eee8ff; }
+    progress::-webkit-progress-value { background: #6034d8; border-radius: 12px; }
+    progress::-moz-progress-bar { background: #6034d8; border-radius: 12px; }
+    .prompt { margin-top: 16px; padding: 14px; border-radius: 18px; background: #f5f0ff; }
+    .symbol { font-size: 2rem; }
+    .prompt h2 { margin: .45rem 0 0; font-size: clamp(1.4rem, 5vw, 2.15rem); line-height: 1.28; overflow-wrap: anywhere; }
+    #blank { color: #5326c2; }
+    .instruction { margin: 12px 0 8px; }
+    .choice { font-size: 1.18rem; }
+    .choice:hover:not(:disabled) { border-color: var(--ink); }
+    .choice[data-state="wrong"] { border-color: #aa382f; background: #fff0ef; }
+    .choice[data-state="right"] { border-color: #177750; background: #c2f5dd; opacity: 1; }
+    .choice:disabled { cursor: default; opacity: .63; }
+    .choice[data-state="right"]:disabled { opacity: 1; }
+    #feedback { min-height: 2.35em; margin: 10px 0 0; font-weight: 750; }
+    #feedback[data-state="wrong"] { color: #9c282c; }
+    #feedback[data-state="right"] { color: #155e43; }
+    .next-row { min-height: 49px; display: flex; justify-content: flex-end; }
+    details { margin-top: 12px; }
+    summary { width: fit-content; color: #4520a6; font-weight: 760; cursor: pointer; padding: .55rem 0; }
+    details p { margin: 0; }
+    #result { text-align: center; }
+    .trophy { font-size: 3.5rem; }
+    .result-number { color: var(--purple); font-weight: 900; font-size: clamp(2.4rem, 10vw, 4rem); line-height: 1; margin: .22em 0; }
+    #first-try { margin: 0 0 18px; }
+    @media (max-width: 430px) {
+      header { padding-block: 13px; }
+      .hero { border-radius: 21px; }
+      .examples { grid-template-columns: 1fr; }
+      .next-row button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell"><span class="mark" aria-hidden="true">O</span> OXFORD GAME LAB</header>
+  <main class="shell">
+    <div class="hero" lang="en">
+      <div>
+        <p class="course">Give Me Five 3</p>
+        <h1>Unit 3 — Health</h1>
+        <p class="topic">MUST / MUSTN’T</p>
+      </div>
+      <span class="hero-art" aria-hidden="true">⚡</span>
+    </div>
+
+    <section class="panel" id="intro" aria-labelledby="rule-title">
+      <h2 id="rule-title">Нужно или нельзя?</h2>
+      <p class="rule-note">Мы используем <b lang="en">must</b> и <b lang="en">mustn’t</b>, когда говорим о правилах. Сразу после них ставим глагол без <b lang="en">to</b>.</p>
+      <div class="examples">
+        <div class="example positive">
+          <strong><span lang="en">must</span> — нужно</strong>
+          <p lang="en">You <b>must</b> eat healthy snacks.</p>
+        </div>
+        <div class="example negative">
+          <strong><span lang="en">mustn’t</span> — нельзя</strong>
+          <p lang="en">You <b>mustn’t</b> go to bed late.</p>
+        </div>
+      </div>
+      <div class="intro-action">
+        <button class="primary" id="start" type="button" lang="en">Let’s play! →</button>
+      </div>
+      <noscript><p>Чтобы сыграть, включи JavaScript в браузере.</p></noscript>
+    </section>
+
+    <section class="panel" id="quiz" aria-label="Упражнение" hidden>
+      <div class="progress-info">
+        <span id="position"></span>
+        <span id="score"></span>
+      </div>
+      <progress id="progress" value="0" max="15" aria-label="Выполнено заданий"></progress>
+      <div class="prompt">
+        <span class="symbol" id="symbol" aria-hidden="true"></span>
+        <h2 id="question" tabindex="-1" lang="en"><span id="subject"></span> <span id="blank">___</span> <span id="phrase"></span></h2>
+      </div>
+      <p class="instruction" id="instruction">Выбери слово для пропуска.</p>
+      <div class="choices" role="group" aria-labelledby="instruction">
+        <button class="choice positive" data-answer="must" type="button" lang="en">must</button>
+        <button class="choice negative" data-answer="mustn’t" type="button" lang="en">mustn’t</button>
+      </div>
+      <p id="feedback" role="status" aria-atomic="true"></p>
+      <div class="next-row">
+        <button class="primary" id="next" type="button" hidden>Дальше →</button>
+      </div>
+      <details>
+        <summary>Подсказка</summary>
+        <p><b lang="en">must</b> — нужно. <b lang="en">mustn’t</b> — нельзя.</p>
+      </details>
+    </section>
+
+    <section class="panel" id="result" aria-labelledby="result-title" hidden>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      <h2 id="result-title" tabindex="-1">Все задания пройдены!</h2>
+      <p class="result-number" id="result-number"></p>
+      <p id="first-try"></p>
+      <button class="primary" id="again" type="button" lang="en">↻ Play again</button>
+    </section>
+  </main>
+  <script>
+    const questions = [
+      { subject: 'You', phrase: 'brush your teeth every day.', answer: 'must', icon: '🪥', clue: 'чистить зубы каждый день' },
+      { subject: 'You', phrase: 'eat too many sweets.', answer: 'mustn’t', icon: '🍬', clue: 'есть слишком много сладостей' },
+      { subject: 'You', phrase: 'drink plenty of water.', answer: 'must', icon: '💧', clue: 'пить достаточно воды' },
+      { subject: 'You', phrase: 'go to bed very late.', answer: 'mustn’t', icon: '🌙', clue: 'ложиться спать очень поздно' },
+      { subject: 'We', phrase: 'wash our hands before lunch.', answer: 'must', icon: '🧼', clue: 'мыть руки перед обедом' },
+      { subject: 'You', phrase: 'eat healthy snacks after school.', answer: 'must', icon: '🍎', clue: 'есть полезные перекусы после школы' },
+      { subject: 'We', phrase: 'sit on the sofa all day.', answer: 'mustn’t', icon: '🛋️', clue: 'сидеть на диване весь день' },
+      { subject: 'You', phrase: 'watch TV all night.', answer: 'mustn’t', icon: '📺', clue: 'смотреть телевизор всю ночь' },
+      { subject: 'We', phrase: 'be active every day.', answer: 'must', icon: '⚽', clue: 'двигаться каждый день' },
+      { subject: 'You', phrase: 'cover your mouth when you cough.', answer: 'must', icon: '🤧', clue: 'прикрывать рот, когда кашляешь' },
+      { subject: 'You', phrase: 'eat with dirty hands.', answer: 'mustn’t', icon: '✋', clue: 'есть грязными руками' },
+      { subject: 'We', phrase: 'eat fruit and vegetables.', answer: 'must', icon: '🥕', clue: 'есть фрукты и овощи' },
+      { subject: 'You', phrase: 'play video games all night.', answer: 'mustn’t', icon: '🎮', clue: 'играть в видеоигры всю ночь' },
+      { subject: 'You', phrase: 'drink lots of fizzy drinks every day.', answer: 'mustn’t', icon: '🥤', clue: 'пить много газировки каждый день' },
+      { subject: 'We', phrase: 'go to bed early on school nights.', answer: 'must', icon: '🛏️', clue: 'ложиться спать рано, когда завтра в школу' }
+    ];
+
+    const byId = (id) => document.getElementById(id);
+    const choices = [...document.querySelectorAll('.choice')];
+    const intro = byId('intro');
+    const quiz = byId('quiz');
+    const result = byId('result');
+    const feedback = byId('feedback');
+    const next = byId('next');
+    let index = 0;
+    let correct = 0;
+    let firstTry = 0;
+    let hadMistake = false;
+    let answered = false;
+
+    function updateProgress() {
+      byId('score').textContent = `Верно: ${correct} из ${questions.length}`;
+      byId('progress').value = correct;
+    }
+
+    function showQuestion() {
+      const question = questions[index];
+      answered = false;
+      hadMistake = false;
+      byId('position').textContent = `Задание ${index + 1} из ${questions.length}`;
+      byId('symbol').textContent = question.icon;
+      byId('subject').textContent = question.subject;
+      byId('blank').textContent = '___';
+      byId('phrase').textContent = question.phrase;
+      feedback.textContent = '';
+      delete feedback.dataset.state;
+      next.hidden = true;
+      for (const button of choices) {
+        button.disabled = false;
+        delete button.dataset.state;
+      }
+      byId('question').focus();
+    }
+
+    function start() {
+      index = 0;
+      correct = 0;
+      firstTry = 0;
+      intro.hidden = true;
+      result.hidden = true;
+      quiz.hidden = false;
+      quiz.querySelector('details').open = false;
+      updateProgress();
+      showQuestion();
+    }
+
+    function checkAnswer(button) {
+      if (answered) return;
+      const question = questions[index];
+      if (button.dataset.answer !== question.answer) {
+        hadMistake = true;
+        button.dataset.state = 'wrong';
+        feedback.dataset.state = 'wrong';
+        const meaning = button.dataset.answer === 'must' ? 'нужно' : 'нельзя';
+        feedback.textContent = `Этот ответ означает «${meaning}». Подумай: ${question.clue} — нужно или нельзя?`;
+        return;
+      }
+
+      answered = true;
+      correct += 1;
+      if (!hadMistake) firstTry += 1;
+      byId('blank').textContent = question.answer;
+      for (const choice of choices) {
+        choice.disabled = true;
+        delete choice.dataset.state;
+      }
+      button.dataset.state = 'right';
+      feedback.dataset.state = 'right';
+      const meaning = question.answer === 'must' ? 'нужно' : 'нельзя';
+      feedback.textContent = `✓ Верно! ${meaning === 'нужно' ? 'Нужно' : 'Нельзя'} ${question.clue}.`;
+      updateProgress();
+      next.textContent = correct === questions.length ? 'Показать результат →' : 'Дальше →';
+      next.hidden = false;
+      next.focus();
+    }
+
+    for (const button of choices) {
+      button.addEventListener('click', () => checkAnswer(button));
+    }
+    byId('start').addEventListener('click', start);
+    byId('again').addEventListener('click', start);
+    next.addEventListener('click', () => {
+      if (!answered) return;
+      index += 1;
+      if (index < questions.length) {
+        showQuestion();
+        return;
+      }
+      quiz.hidden = true;
+      byId('result-number').textContent = `${correct} / ${questions.length}`;
+      byId('first-try').textContent = `С первой попытки: ${firstTry} из ${questions.length}`;
+      result.hidden = false;
+      byId('result-title').focus();
+    });
+  </script>
+</body>
+</html>
