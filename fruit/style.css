@@ -91,7 +91,9 @@ progress::-moz-progress-bar { background: #ffce86; }
 .basket-item { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 12px; background: white; }
 .basket-item .art { width: 52px; height: 52px; border-radius: 8px; }
 .basket-quantity { font-weight: 800; color: var(--purple); font-variant-numeric: tabular-nums; }
-.basket-remove { min-width: 44px; padding: 3px; font-size: 1.15rem; }
+.basket-remove { min-width: 44px; padding: 3px 6px; font-size: .95rem; }
+.basket-clear { margin-top: 8px; width: 100%; }
+.basket-clear:disabled { cursor: default; }
 .basket-complete { background: #edf9f1; border-color: #9dc9ac; }
 .shop-actions { margin-top: 12px; }
 .shop-model { margin-top: 12px; padding: 12px; border-radius: 12px; color: #361c61; background: #f1e9ff; font-weight: 700; }

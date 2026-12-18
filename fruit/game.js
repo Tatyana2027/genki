@@ -19,6 +19,8 @@ const SHOP_ORDERS = [
   [[["cherry", 3], ["lemon", 1]], [["lime", 2], ["blueberry", 3]],
     [["raspberry", 2], ["blackberry", 3]], [["cherry", 2], ["blackberry", 1]]],
 ];
+// Allow one extra item beyond the largest requested quantity.
+const SHOP_MAX_QUANTITY = Math.max(...SHOP_ORDERS.flat(2).map(([, quantity]) => quantity)) + 1;
 const SHOP_NOUNS = {
   grapes: ["bunch of grapes", "bunches of grapes"],
   watermelon: ["slice of watermelon", "slices of watermelon"],
@@ -475,7 +477,7 @@ function renderBasket() {
     remove.className = "button secondary basket-remove";
     remove.dataset.remove = word;
     remove.disabled = shop.complete;
-    remove.textContent = "−";
+    remove.textContent = "−1";
     remove.setAttribute("aria-label", `Убрать один ${word}. В корзине: ${quantity}`);
     remove.addEventListener("click", () => {
       changeShopQuantity(word, -1);
@@ -495,6 +497,7 @@ function renderBasket() {
   }
   basket.replaceChildren(...items);
   byId("shop-check").disabled = !shop.heard || shop.complete || total === 0;
+  byId("shop-clear").disabled = shop.complete || total === 0;
 }
 
 function setShopFeedback(message, style = "") {
@@ -506,6 +509,10 @@ function setShopFeedback(message, style = "") {
 function changeShopQuantity(word, change) {
   if (!shop.heard || shop.complete) return;
   const quantity = (shop.picked.get(word) || 0) + change;
+  if (quantity > SHOP_MAX_QUANTITY) {
+    setShopFeedback(`Можно взять до ${SHOP_MAX_QUANTITY} одинаковых фруктов. Кнопка «−1» убирает один.`, "retry");
+    return;
+  }
   if (quantity <= 0) {
     shop.picked.delete(word);
   } else {
@@ -514,6 +521,18 @@ function changeShopQuantity(word, change) {
   renderBasket();
   setShopFeedback(shop.picked.size ? "Когда заказ собран, нажми «Here you are!»." : "Выбери фрукты на прилавке.");
 }
+
+function emptyShopBasket(message, style = "") {
+  shop.picked.clear();
+  renderBasket();
+  setShopFeedback(message, style);
+}
+
+byId("shop-clear").addEventListener("click", () => {
+  if (!shop.heard || shop.complete || shop.picked.size === 0) return;
+  emptyShopBasket("Корзина очищена. Можно собрать заказ снова.");
+  byId("shop-pictures").querySelector("button:enabled")?.focus({ preventScroll: true });
+});
 
 byId("shop-listen").addEventListener("click", async () => {
   const attempt = shop;
@@ -527,7 +546,7 @@ byId("shop-listen").addEventListener("click", async () => {
   if (!attempt.heard) {
     attempt.heard = true;
     renderBasket();
-    setShopFeedback("Нажимай на фрукт, чтобы добавить по одному. Кнопка «−» убирает один.");
+    setShopFeedback("Нажимай на фрукт, чтобы добавить по одному. Кнопка «−1» в корзине убирает один.");
   }
   button.textContent = "♫ Послушать ещё раз";
 });
@@ -536,11 +555,13 @@ byId("shop-check").addEventListener("click", () => {
   const rightKinds = shop.picked.size === shop.order.length &&
     shop.order.every(([word]) => shop.picked.has(word));
   if (!rightKinds) {
-    setShopFeedback("Послушай ещё раз и проверь, какие фрукты попросил покупатель.", "retry");
+    emptyShopBasket("Проверь виды фруктов. Корзина очищена. Переслушай заказ и собери его заново.", "retry");
+    byId("shop-listen").focus({ preventScroll: true });
     return;
   }
   if (!shop.order.every(([word, quantity]) => shop.picked.get(word) === quantity)) {
-    setShopFeedback("Фрукты правильные. Послушай ещё раз и проверь количество.", "retry");
+    emptyShopBasket("Проверь количество. Корзина очищена. Переслушай заказ и собери его заново.", "retry");
+    byId("shop-listen").focus({ preventScroll: true });
     return;
   }
   shop.complete = true;
